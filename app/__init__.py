@@ -66,6 +66,7 @@ def create_app(config_name=None, overrides=None):
             "GARANTIAS": GARANTIAS,
             "TIPOS_SOLICITANTE": TIPOS_SOLICITANTE,
             "ESTADOS_EJEMPLAR": ESTADOS_EJEMPLAR,
+            "MAX_PDF_MB": app.config["MAX_PDF_BYTES"] // (1024 * 1024),
             "endpoint": request.endpoint or "",
         }
 
@@ -77,6 +78,23 @@ def create_app(config_name=None, overrides=None):
             return date.fromisoformat(str(valor)).strftime("%d/%m/%Y")
         except ValueError:
             return valor
+
+    @app.template_filter("tamano_archivo")
+    def _tamano_archivo(valor):
+        if not valor:
+            return "—"
+        if valor < 1024 * 1024:
+            return f"{valor / 1024:.0f} KB"
+        return f"{valor / (1024 * 1024):.1f} MB"
+
+    @app.errorhandler(413)
+    def _archivo_grande(error):
+        maximo = app.config["MAX_PDF_BYTES"] // (1024 * 1024)
+        return render_template(
+            "error.html",
+            codigo=413,
+            mensaje=f"El archivo supera el tamaño máximo permitido ({maximo} MB).",
+        ), 413
 
     @app.errorhandler(400)
     @app.errorhandler(404)

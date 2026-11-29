@@ -9,12 +9,17 @@
     </div>
     <p class="page-subtitle">Ficha del material bibliográfico y sus ejemplares</p>
   </div>
-  {% if puede_editar and t.activo %}
+  {% if t.documento_principal or (puede_editar and t.activo) %}
   <div class="page-actions">
+    {% if t.documento_principal %}
+    <a class="btn btn-outline-primary" href="{{ url_for('trabajos.pdf', id_trabajo=t.id_trabajo) }}" target="_blank" rel="noopener">{{ icono('ojo') }} Previsualizar PDF</a>
+    {% endif %}
+    {% if puede_editar and t.activo %}
     <a class="btn btn-primary" href="{{ url_for('trabajos.editar', id_trabajo=t.id_trabajo) }}">{{ icono('editar') }} Modificar</a>
     <form method="post" action="{{ url_for('trabajos.baja', id_trabajo=t.id_trabajo) }}" class="d-inline" onsubmit="return confirm('¿Dar de baja este material? El historial se conserva.');">{{ csrf() }}
       <button class="btn btn-outline-danger" type="submit">{{ icono('alerta') }} Dar de baja</button>
     </form>
+    {% endif %}
   </div>
   {% endif %}
 </div>
@@ -25,6 +30,13 @@
     <dl class="row mb-0">
       <dt class="col-sm-4 col-lg-3 text-muted">Autor(es)</dt>
       <dd class="col-sm-8 col-lg-9">{{ autores|join('; ') or '—' }}</dd>
+      <dt class="col-sm-4 col-lg-3 text-muted">Documento PDF</dt>
+      <dd class="col-sm-8 col-lg-9">
+        {% if t.documento_principal %}
+        <a href="{{ url_for('trabajos.pdf', id_trabajo=t.id_trabajo) }}" target="_blank" rel="noopener">{{ icono('ojo') }} {{ t.documento_principal.nombre_original }}</a>
+        <span class="text-muted small">({{ t.documento_principal.tamano_bytes|tamano_archivo }}, cargado el {{ t.documento_principal.fecha_carga|fecha }})</span>
+        {% else %}—{% endif %}
+      </dd>
       <dt class="col-sm-4 col-lg-3 text-muted">Tutor</dt>
       <dd class="col-sm-8 col-lg-9">{{ t.tutor.nombre if t.tutor else '—' }}</dd>
       <dt class="col-sm-4 col-lg-3 text-muted">Tutor metodológico</dt>

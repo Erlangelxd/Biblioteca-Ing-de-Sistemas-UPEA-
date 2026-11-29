@@ -2,7 +2,7 @@
 from .catalogo import AreaTematica, Autor, Tutor
 from .prestamo import Prestamo
 from .solicitante import Solicitante
-from .trabajo import Ejemplar, TrabajoGrado, trabajo_autor
+from .trabajo import Documento, Ejemplar, TrabajoGrado, trabajo_autor
 from .usuario import Usuario
 
 __all__ = [
@@ -10,6 +10,7 @@ __all__ = [
     "Autor",
     "Tutor",
     "TrabajoGrado",
+    "Documento",
     "Ejemplar",
     "trabajo_autor",
     "Solicitante",

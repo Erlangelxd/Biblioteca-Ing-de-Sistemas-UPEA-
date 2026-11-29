@@ -38,6 +38,7 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 - Préstamos **internos** (consulta en sala) y **externos** (a domicilio), con devoluciones, renovaciones y alertas de retraso.
 - Expedición de **comprobante imprimible** de préstamo.
 - Nueve reportes con impresión/PDF y **exportación a CSV**.
+- Carga de un PDF principal por material, con vista previa interna y pública desde la búsqueda cuando el material está activo y autoriza publicación.
 - Catálogo público de solo lectura, sin datos personales y limitado a los trabajos que autorizan publicación.
 - Autenticación por sesión, roles, bloqueo por intentos fallidos y protección CSRF.
 
@@ -53,7 +54,7 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 | ORM | Flask-SQLAlchemy `>=3.1,<4` sobre SQLAlchemy `>=2.0,<3` |
 | Arquitectura | Monolito modular: fábrica de aplicación, blueprints, servicios y modelos |
 | Frontend | Plantillas Jinja2, Bootstrap 5.3.3 local y CSS institucional (`app/static/estilos.css`) |
-| Pruebas | `unittest` (31 pruebas) |
+| Pruebas | `unittest` (34 pruebas) |
 
 Dependencias: `Flask`, `Flask-SQLAlchemy` y `SQLAlchemy` (ver [`requirements.txt`](requirements.txt)).
 
@@ -95,6 +96,9 @@ Toda la configuración sensible se lee de **variables de entorno** (ver [`.env.e
 | `FLASK_DEBUG` | `0` | Modo depuración (dejar apagado en producción). |
 | `COOKIE_SEGURA` | `0` | `1` cuando se publica con HTTPS (cookie `Secure`). |
 | `CATALOGO_PUBLICO` | `1` | `0` desactiva el catálogo público `/catalogo`. |
+| `DOCUMENTOS_DIR` | `instance/documentos/` | Carpeta local donde se guardan los PDFs (no se almacenan como BLOB). |
+| `MAX_PDF_BYTES` | `26214400` (25 MiB) | Tamaño máximo del PDF por material. |
+| `MAX_CONTENT_LENGTH` | `MAX_PDF_BYTES + 2 MiB` | Límite total de la solicitud multipart; normalmente no requiere ajuste. |
 | `DIAS_PRESTAMO_EXTERNO` | `7` | Plazo del préstamo externo, en días. |
 | `MAX_PRESTAMOS_EXTERNOS` | `2` | Préstamos externos vigentes permitidos por solicitante. |
 | `MAX_RENOVACIONES` | `1` | Renovaciones permitidas por préstamo. |
@@ -114,10 +118,10 @@ Constantes fijas en `app/config.py`: 5 intentos fallidos y 5 minutos de bloqueo,
 |---|---|
 | `flask --app wsgi init-db` | Crea las tablas. |
 | `flask --app wsgi crear-usuario <nombre> [--rol administrador\|consulta]` | Crea un usuario (pide la contraseña). |
-| `flask --app wsgi migrar-db` | Actualiza una base existente: modalidad «Libro» y tutor metodológico. |
+| `flask --app wsgi migrar-db` | Actualiza una base existente; crea las tablas ORM pendientes, incluida `documento`. |
 | `flask --app wsgi seed-demo` | Carga datos ficticios y los libros de referencia. **No usar en producción.** |
 | `flask --app wsgi seed-libros` | Carga solo los libros de referencia, sin borrar datos existentes. |
-| `flask --app wsgi backup [--destino CARPETA]` | Copia de seguridad consistente de la base. |
+| `flask --app wsgi backup [--destino CARPETA]` | Copia consistente de la base y, si existen, los PDFs de `DOCUMENTOS_DIR`. |
 | `python run.py` | Servidor de desarrollo. |
 | `python -m unittest discover -s tests -v` | Ejecuta las pruebas. |
 
@@ -132,11 +136,13 @@ Constantes fijas en `app/config.py`: 5 intentos fallidos y 5 minutos de bloqueo,
 
 ### Flujo típico
 
-1. La encargada inicia sesión y registra el trabajo de grado con sus autores, tutor guía, tutor metodológico, área y ejemplares.
-2. Registra al solicitante (si no existe) indicando CI y, opcionalmente, matrícula.
-3. Registra el préstamo: interno (sala, devolución el mismo día) o externo (a domicilio).
-4. Al retorno, registra la devolución; si procede, renueva el préstamo.
-5. Consulta reportes de activos, retrasos, disponibilidad, estadísticas y comparativos.
+1. La encargada inicia sesión y registra el material con sus autores, tutores, área, ejemplares y, opcionalmente, su PDF principal (tesis, proyecto o trabajo dirigido).
+2. El PDF puede reemplazarse al editar el material. El sistema valida extensión `.pdf`, firma `%PDF-` y tamaño máximo; genera un nombre UUID y conserva metadatos y SHA-256 en SQLite.
+3. El personal previsualiza el documento en `/trabajos/<id>/pdf`; el público puede abrir `/catalogo/<id>/pdf` solo si el catálogo está habilitado, el material activo y la publicación autorizada.
+4. Registra al solicitante (si no existe) indicando CI y, opcionalmente, matrícula.
+5. Registra el préstamo: interno (sala, devolución el mismo día) o externo (a domicilio).
+6. Al retorno, registra la devolución; si procede, renueva el préstamo.
+7. Consulta reportes de activos, retrasos, disponibilidad, estadísticas y comparativos.
 
 ---
 
@@ -273,6 +279,7 @@ erDiagram
     TUTOR         ||--o{ TRABAJO_GRADO : asesora_metodologicamente
     TRABAJO_GRADO ||--o{ TRABAJO_AUTOR  : tiene
     AUTOR         ||--o{ TRABAJO_AUTOR  : escribe
+    TRABAJO_GRADO ||--o{ DOCUMENTO     : adjunta
     TRABAJO_GRADO ||--o{ EJEMPLAR       : posee
     EJEMPLAR      ||--o{ PRESTAMO       : registra
     SOLICITANTE   ||--o{ PRESTAMO       : solicita
@@ -287,6 +294,7 @@ erDiagram
 | Tutor — Trabajo de grado | 1 : N | `trabajo_grado.id_tutor` → `tutor` (`ON DELETE SET NULL`) |
 | Tutor metodológico — Trabajo de grado | 1 : N | `trabajo_grado.id_tutor_metodologico` → `tutor` (`ON DELETE SET NULL`) |
 | Autor — Trabajo de grado | N : M | tabla intermedia `trabajo_autor` (PK compuesta) |
+| Trabajo de grado — Documento | 1 : N (un PDF principal vigente por material) | `documento.id_trabajo` → `trabajo_grado` (`ON DELETE CASCADE`) |
 | Trabajo de grado — Ejemplar | 1 : N | `ejemplar.id_trabajo` → `trabajo_grado` (`ON DELETE CASCADE`) |
 | Ejemplar — Préstamo | 1 : N | `prestamo.id_ejemplar` → `ejemplar` |
 | Solicitante — Préstamo | 1 : N | `prestamo.id_solicitante` → `solicitante` |
@@ -346,7 +354,22 @@ erDiagram
 | `id_trabajo` | INTEGER | **PK**, **FK** → `trabajo_grado` (CASCADE) |
 | `id_autor` | INTEGER | **PK**, **FK** → `autor` (CASCADE) |
 
-#### `ejemplar`
+#### `documento`
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| `id_documento` | INTEGER | **PK** autoincremental |
+| `id_trabajo` | INTEGER | NOT NULL, **FK** → `trabajo_grado` (CASCADE) |
+| `nombre_original` | TEXT | NOT NULL (≤ 255) |
+| `nombre_almacenado` | TEXT | NOT NULL, **UNIQUE**; nombre aleatorio UUID `.pdf` |
+| `tipo_mime` | TEXT | NOT NULL, por defecto `application/pdf` |
+| `tamano_bytes` | INTEGER | NOT NULL, > 0 |
+| `sha256` | TEXT | NOT NULL; huella del archivo |
+| `fecha_carga` | TEXT | NOT NULL, AAAA-MM-DD |
+| `principal` | INTEGER | NOT NULL, 0/1; se usa el PDF principal |
+
+El PDF se guarda como archivo en `DOCUMENTOS_DIR` (por defecto `instance/documentos/`); SQLite conserva solo metadatos. Al reemplazarlo, se actualiza el registro y se elimina el archivo anterior después de confirmar la transacción.
+
+### `ejemplar`
 | Columna | Tipo | Restricciones |
 |---|---|---|
 | `id_ejemplar` | INTEGER | **PK** autoincremental |
@@ -416,13 +439,14 @@ biblioteca_flask/
 │   ├── models/                  # entidades ORM
 │   │   ├── usuario.py
 │   │   ├── catalogo.py          # AreaTematica, Tutor, Autor
-│   │   ├── trabajo.py           # TrabajoGrado, Ejemplar, trabajo_autor
+│   │   ├── trabajo.py           # TrabajoGrado, Documento, Ejemplar, trabajo_autor
 │   │   ├── solicitante.py
 │   │   └── prestamo.py
 │   ├── services/                # reglas de negocio y consultas
 │   │   ├── base.py              # ErrorNegocio y transacciones
 │   │   ├── usuarios.py
-│   │   ├── trabajos.py
+│   │   ├── trabajos.py           # carga y gestión del PDF principal
+│   │   ├── documentos.py         # validación y almacenamiento seguro de PDF
 │   │   ├── solicitantes.py
 │   │   ├── prestamos.py
 │   │   └── reportes.py          # RF11–RF19
@@ -440,7 +464,7 @@ biblioteca_flask/
 │       └── institucion_logo-*.png
 ├── docs/                        # documentación del Capítulo III y diagramas
 ├── instance/                    # base de datos, clave secreta y respaldos (no versionar)
-├── tests/test_app.py            # 31 pruebas automáticas
+├── tests/test_app.py            # 34 pruebas automáticas
 ├── run.py                       # servidor de desarrollo
 ├── wsgi.py                      # punto de entrada para producción
 ├── requirements.txt
@@ -468,7 +492,7 @@ python -m unittest discover -s tests -v
 
 Cubren, entre otros: login correcto/incorrecto, bloqueo por intentos, CSRF, hash de contraseñas, redirección abierta, permisos de consulta, alta/baja de usuarios, registro con ejemplares sin duplicados, búsqueda sin tildes, baja con préstamo vigente, flujo completo de préstamo y devolución, límite de externos, renovación única, préstamo vencido, doble préstamo vigente en base, los nueve reportes, catálogo público sin datos personales y cabeceras de seguridad.
 
-Las pruebas usan la fábrica con `create_app("testing", {...})`, crean el esquema con `db.create_all()` y preparan los datos con los modelos ORM.
+Las 34 pruebas usan la fábrica con `create_app("testing", {...})`, crean el esquema con `db.create_all()` y preparan los datos con los modelos ORM. Incluyen carga, reemplazo, validación y control de acceso para PDFs.
 
 ---
 
@@ -480,7 +504,7 @@ flask --app wsgi backup
 flask --app wsgi backup --destino /ruta/a/respaldos
 ```
 
-Genera `instance/respaldos/biblioteca_AAAAMMDD_HHMMSS.sqlite3` usando la API de respaldo de SQLite (copia consistente incluso con el sistema en uso). Se recomienda programarlo periódicamente: toda la base es un solo archivo.
+Genera `instance/respaldos/biblioteca_AAAAMMDD_HHMMSS.sqlite3` usando la API de respaldo de SQLite (copia consistente incluso con el sistema en uso). Si `DOCUMENTOS_DIR` contiene archivos, copia también el directorio completo como `documentos_AAAAMMDD_HHMMSS/` en la misma carpeta. Al restaurar, recupere ambos juntos y mantenga el mismo `DOCUMENTOS_DIR` (o configure el nuevo destino antes de iniciar).
 
 ---
 
@@ -503,7 +527,7 @@ También funciona con cualquier servidor WSGI (gunicorn, waitress, etc.) apuntan
 
 - **Reglas supuestas**: 7 días de préstamo externo, máximo 2 externos y 1 renovación. Confirmarlas con la encargada antes de usar el sistema en producción.
 - **`seed-demo`** crea usuarios con contraseñas conocidas. No usarlo en un servidor público; crear usuarios reales con `crear-usuario`. **`seed-libros`** solo agrega libros de referencia y no crea usuarios.
-- **Actualización**: si la base se creó antes de existir la modalidad «Libro» o el tutor metodológico, ejecutar `flask --app wsgi migrar-db` una vez.
+- **Actualización**: si la base se creó antes de existir la modalidad «Libro» o el tutor metodológico, ejecutar `flask --app wsgi migrar-db` una vez. El comando también crea `documento` sin reconstruir `trabajo_grado`.
 - **En internet**: usar HTTPS, `COOKIE_SEGURA=1`, `SECRET_KEY` propia y `FLASK_DEBUG` apagado.
 - **SQLite** es suficiente para el volumen de una biblioteca de carrera; para varios cientos de usuarios simultáneos convendría PostgreSQL o MySQL.
 - **Respaldos**: la base es un solo archivo; programar copias periódicas.

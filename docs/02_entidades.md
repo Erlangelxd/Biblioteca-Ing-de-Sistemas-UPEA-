@@ -19,3 +19,7 @@ Los parámetros de plazo y límites (7 días, 2 préstamos, 1 renovación) se ca
 `disponible` → (préstamo interno) `en_consulta` → (devolución) `disponible`
 `disponible` → (préstamo externo) `en_prestamo` → (devolución) `disponible`
 `baja` es terminal (se asigna al dar de baja el trabajo).
+
+## Documento PDF
+
+Cada material puede tener un PDF principal. El archivo se conserva en disco con un nombre UUID y la entidad `Documento` almacena nombre original, tamaño, tipo MIME, SHA-256, fecha y relación al material. Se valida la extensión `.pdf`, la firma `%PDF-` y el límite configurable de 25 MiB. El reemplazo conserva un solo PDF principal y limpia el anterior después de confirmar los metadatos.

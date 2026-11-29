@@ -55,6 +55,13 @@ class Config:
     MINUTOS_BLOQUEO = 5
     POR_PAGINA = 15
 
+    # Documentos PDF: archivos en disco y metadatos en SQLite.
+    DOCUMENTOS_DIR = Path(os.environ.get("DOCUMENTOS_DIR", str(INSTANCE / "documentos")))
+    MAX_PDF_BYTES = int(os.environ.get("MAX_PDF_BYTES", 25 * 1024 * 1024))
+    MAX_CONTENT_LENGTH = int(
+        os.environ.get("MAX_CONTENT_LENGTH", MAX_PDF_BYTES + 2 * 1024 * 1024)
+    )
+
 
 class DevelopmentConfig(Config):
     DEBUG = _bool("FLASK_DEBUG", "1")

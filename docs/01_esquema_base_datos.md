@@ -12,6 +12,7 @@ Motor: **SQLite** (un solo archivo, `instance/biblioteca.sqlite3`). El esquema s
 | Tutor — Trabajo de grado | 1 : N | `trabajo_grado.id_tutor` → `tutor` (ON DELETE SET NULL) |
 | Tutor metodológico — Trabajo de grado | 1 : N | `trabajo_grado.id_tutor_metodologico` → `tutor` (ON DELETE SET NULL) |
 | Autor — Trabajo de grado | N : M | tabla intermedia `trabajo_autor` (PK compuesta) |
+| Trabajo de grado — Documento | 1 : N (un PDF principal vigente) | `documento.id_trabajo` → `trabajo_grado` (ON DELETE CASCADE) |
 | Trabajo de grado — Ejemplar | 1 : N | `ejemplar.id_trabajo` → `trabajo_grado` (ON DELETE CASCADE) |
 | Ejemplar — Préstamo | 1 : N | `prestamo.id_ejemplar` → `ejemplar` |
 | Solicitante — Préstamo | 1 : N | `prestamo.id_solicitante` → `solicitante` |
@@ -64,6 +65,21 @@ Motor: **SQLite** (un solo archivo, `instance/biblioteca.sqlite3`). El esquema s
 ### trabajo_autor
 | id_trabajo **PK, FK** → trabajo_grado (CASCADE) | id_autor **PK, FK** → autor (CASCADE) |
 |---|---|
+
+### documento
+| Columna | Tipo | Restricciones |
+|---|---|---|
+| id_documento | INTEGER | **PK**, autoincremental |
+| id_trabajo | INTEGER | NOT NULL, **FK** → trabajo_grado (CASCADE) |
+| nombre_original | TEXT | NOT NULL (≤ 255) |
+| nombre_almacenado | TEXT | NOT NULL, **UNIQUE**; UUID con extensión `.pdf` |
+| tipo_mime | TEXT | NOT NULL, `application/pdf` |
+| tamano_bytes | INTEGER | NOT NULL, > 0 |
+| sha256 | TEXT | NOT NULL, SHA-256 del archivo |
+| fecha_carga | TEXT | NOT NULL, AAAA-MM-DD |
+| principal | INTEGER | NOT NULL, 0/1 |
+
+El contenido PDF reside en disco, en `DOCUMENTOS_DIR` (por defecto `instance/documentos/`); la tabla almacena metadatos, no un BLOB. La carga limita el archivo a 25 MiB por defecto y la ruta se valida dentro de esa carpeta. `db.create_all()` crea esta tabla faltante sin reconstruir `trabajo_grado`. El comando `backup` copia la SQLite y la carpeta de documentos para conservar su correspondencia.
 
 ### ejemplar
 | Columna | Tipo | Restricciones |

@@ -4,9 +4,10 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from ..domain.builders import TrabajoGradoBuilder
 from ..extensions import db, normalizar
-from ..models import AreaTematica, Autor, Ejemplar, Prestamo, TrabajoGrado, Tutor
+from ..models import AreaTematica, Autor, Documento, Ejemplar, Prestamo, TrabajoGrado, Tutor
 from ..validacion import MODALIDADES
 from .base import ErrorNegocio, transaccion
+from .documentos import eliminar_pdf, guardar_pdf
 
 
 def _area_por_nombre(nombre):
@@ -62,8 +63,8 @@ def _resolver_area(datos):
     return None
 
 
-def registrar_trabajo(datos):
-    """RF03: registra trabajo, autores, área, tutor y ejemplares en una transacción."""
+def registrar_trabajo(datos, archivo_pdf=None):
+    """RF03: registra trabajo, autores, área, tutores, ejemplares y PDF."""
     if existe_duplicado(datos["titulo"], datos["gestion"]):
         raise ErrorNegocio("Ya existe un trabajo con ese título y esa gestión.")
 
@@ -83,17 +84,25 @@ def registrar_trabajo(datos):
         .con_ejemplares(datos["num_ejemplares"], datos["ubicacion"])
     )
 
-    with transaccion():
-        trabajo = constructor.construir()
-        db.session.add(trabajo)
-        db.session.flush()  # asigna id_trabajo para generar los códigos de ejemplar
-        trabajo.ejemplares.extend(constructor.crear_ejemplares(trabajo.id_trabajo))
-        id_trabajo = trabajo.id_trabajo
+    documento = guardar_pdf(archivo_pdf)
+    try:
+        with transaccion():
+            trabajo = constructor.construir()
+            db.session.add(trabajo)
+            db.session.flush()  # asigna id_trabajo para generar los códigos de ejemplar
+            trabajo.ejemplares.extend(constructor.crear_ejemplares(trabajo.id_trabajo))
+            if documento:
+                trabajo.documentos.append(Documento(**documento))
+            id_trabajo = trabajo.id_trabajo
+    except Exception:
+        if documento:
+            eliminar_pdf(documento["nombre_almacenado"])
+        raise
     return id_trabajo
 
 
-def modificar_trabajo(id_trabajo, datos):
-    """RF04: corrige los datos del trabajo y sus autores."""
+def modificar_trabajo(id_trabajo, datos, archivo_pdf=None):
+    """RF04: corrige los datos del trabajo, sus autores y su PDF."""
     trabajo = db.session.get(TrabajoGrado, id_trabajo)
     if trabajo is None or not trabajo.activo:
         raise ErrorNegocio("El trabajo no existe o está dado de baja.")
@@ -103,19 +112,35 @@ def modificar_trabajo(id_trabajo, datos):
     area = _resolver_area(datos)
     tutor, tutor_metodologico = _resolver_tutores(datos)
     autores = _resolver_autores(datos["autores"])
+    documento_nuevo = guardar_pdf(archivo_pdf)
+    documento_anterior = None
 
-    with transaccion():
-        trabajo.titulo = datos["titulo"]
-        trabajo.resumen = datos["resumen"]
-        trabajo.gestion = datos["gestion"]
-        trabajo.modalidad = datos["modalidad"]
-        trabajo.fecha_recepcion = datos["fecha_recepcion"]
-        trabajo.cd_entregado = datos["cd_entregado"]
-        trabajo.autoriza_publicacion = datos["autoriza_publicacion"]
-        trabajo.area = area
-        trabajo.tutor = tutor
-        trabajo.tutor_metodologico = tutor_metodologico
-        trabajo.autores = autores
+    try:
+        with transaccion():
+            trabajo.titulo = datos["titulo"]
+            trabajo.resumen = datos["resumen"]
+            trabajo.gestion = datos["gestion"]
+            trabajo.modalidad = datos["modalidad"]
+            trabajo.fecha_recepcion = datos["fecha_recepcion"]
+            trabajo.cd_entregado = datos["cd_entregado"]
+            trabajo.autoriza_publicacion = datos["autoriza_publicacion"]
+            trabajo.area = area
+            trabajo.tutor = tutor
+            trabajo.tutor_metodologico = tutor_metodologico
+            trabajo.autores = autores
+            if documento_nuevo:
+                actual = trabajo.documento_principal
+                if actual:
+                    documento_anterior = actual.nombre_almacenado
+                    trabajo.documentos.remove(actual)
+                trabajo.documentos.append(Documento(**documento_nuevo))
+    except Exception:
+        if documento_nuevo:
+            eliminar_pdf(documento_nuevo["nombre_almacenado"])
+        raise
+
+    if documento_anterior:
+        eliminar_pdf(documento_anterior)
 
 
 def dar_de_baja(id_trabajo):
@@ -170,6 +195,7 @@ def consultar_trabajos(args, solo_publicables=False):
             joinedload(TrabajoGrado.tutor_metodologico),
             selectinload(TrabajoGrado.autores),
             selectinload(TrabajoGrado.ejemplares),
+            selectinload(TrabajoGrado.documentos),
         )
         .where(TrabajoGrado.activo.is_(True))
     )

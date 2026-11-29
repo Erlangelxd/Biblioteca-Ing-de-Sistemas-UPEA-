@@ -1,4 +1,5 @@
 """Comandos de consola: init-db, crear-usuario, seed-demo y backup."""
+import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -82,13 +83,14 @@ def registrar_comandos(app):
     @app.cli.command("backup")
     @click.option("--destino", default=None, help="Carpeta de destino (por defecto, instance/respaldos).")
     def _backup(destino):
-        """Copia de seguridad de la base de datos."""
+        """Copia de seguridad de la base de datos y de los PDFs."""
         origen_path = _ruta_sqlite()
         if not origen_path.exists():
             raise click.ClickException("Todavía no existe la base de datos.")
         carpeta = Path(destino or origen_path.parent / "respaldos")
         carpeta.mkdir(parents=True, exist_ok=True)
-        archivo = carpeta / f"biblioteca_{datetime.now():%Y%m%d_%H%M%S}.sqlite3"
+        sello = datetime.now().strftime("%Y%m%d_%H%M%S")
+        archivo = carpeta / f"biblioteca_{sello}.sqlite3"
 
         origen = sqlite3.connect(origen_path)
         copia = sqlite3.connect(archivo)
@@ -97,3 +99,9 @@ def registrar_comandos(app):
         origen.close()
         copia.close()
         click.echo(f"Respaldo creado: {archivo}")
+
+        documentos = Path(current_app.config["DOCUMENTOS_DIR"])
+        if documentos.is_dir() and any(documentos.iterdir()):
+            destino_documentos = carpeta / f"documentos_{sello}"
+            shutil.copytree(documentos, destino_documentos)
+            click.echo(f"Documentos copiados: {destino_documentos}")

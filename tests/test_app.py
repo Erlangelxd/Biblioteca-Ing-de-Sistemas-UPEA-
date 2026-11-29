@@ -1,10 +1,13 @@
 """Pruebas automáticas:  python -m unittest discover -s tests -v"""
+import io
 import os
+import shutil
 import sqlite3
 import sys
 import tempfile
 import unittest
 from datetime import date, timedelta
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -16,6 +19,7 @@ from app.migraciones import migrar_modalidad_libro, migrar_tutor_metodologico
 from app.models import (
     AreaTematica,
     Autor,
+    Documento,
     Ejemplar,
     Prestamo,
     Solicitante,
@@ -33,8 +37,13 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False)
         self.tmp.close()
+        self.docs = tempfile.mkdtemp()
         self.app = create_app(
-            "testing", {"SQLALCHEMY_DATABASE_URI": "sqlite:///" + self.tmp.name}
+            "testing",
+            {
+                "SQLALCHEMY_DATABASE_URI": "sqlite:///" + self.tmp.name,
+                "DOCUMENTOS_DIR": self.docs,
+            },
         )
         seguridad._intentos.clear()
         with self.app.app_context():
@@ -68,6 +77,7 @@ class Base(unittest.TestCase):
             db.session.remove()
             db.engine.dispose()
         os.unlink(self.tmp.name)
+        shutil.rmtree(self.docs, ignore_errors=True)
 
     def token(self):
         with self.c.session_transaction() as s:
@@ -157,6 +167,7 @@ class UsuariosTests(Base):
 
 
 class TrabajoTests(Base):
+    PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
     DATOS = {
         "titulo": "Nuevo trabajo",
         "gestion": "2025",
@@ -216,6 +227,93 @@ class TrabajoTests(Base):
         ficha = self.c.get("/trabajos/1")
         self.assertIn("Tutor metodológico".encode(), ficha.data)
         self.assertIn("Tutora Metodológica".encode(), ficha.data)
+
+    def test_pdf_se_registra_y_se_previsualiza(self):
+        self.login()
+        datos = dict(
+            self.DATOS,
+            titulo="Trabajo con PDF",
+            autoriza_publicacion="1",
+            pdf=(io.BytesIO(self.PDF), "tesis.pdf"),
+        )
+        r = self.post("/trabajos/nuevo", datos, content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 302)
+
+        with self.app.app_context():
+            documento = db.session.scalar(
+                select(Documento)
+                .join(TrabajoGrado)
+                .where(TrabajoGrado.titulo == "Trabajo con PDF")
+            )
+            self.assertIsNotNone(documento)
+            self.assertEqual(documento.nombre_original, "tesis.pdf")
+            self.assertEqual(documento.tamano_bytes, len(self.PDF))
+            id_trabajo = documento.id_trabajo
+            self.assertTrue(
+                (Path(self.docs) / documento.nombre_almacenado).is_file()
+            )
+
+        interno = self.c.get(f"/trabajos/{id_trabajo}/pdf")
+        self.assertEqual(interno.status_code, 200)
+        self.assertEqual(interno.mimetype, "application/pdf")
+        self.assertTrue(interno.data.startswith(b"%PDF-"))
+        self.assertIn("inline", interno.headers.get("Content-Disposition", ""))
+
+        publico = self.c.get(f"/catalogo/{id_trabajo}/pdf")
+        self.assertEqual(publico.status_code, 200)
+        self.assertTrue(publico.data.startswith(b"%PDF-"))
+
+        self.assertEqual(self.c.get("/trabajos/1/pdf").status_code, 404)
+
+    def test_reemplazo_pdf_elimina_el_anterior(self):
+        self.login()
+        self.post(
+            "/trabajos/nuevo",
+            dict(
+                self.DATOS,
+                titulo="Trabajo con PDF",
+                pdf=(io.BytesIO(self.PDF), "tesis.pdf"),
+            ),
+            content_type="multipart/form-data",
+        )
+        with self.app.app_context():
+            documento = db.session.scalar(select(Documento))
+            id_trabajo = documento.id_trabajo
+            anterior = documento.nombre_almacenado
+
+        self.post(
+            f"/trabajos/{id_trabajo}/editar",
+            dict(
+                self.DATOS,
+                titulo="Trabajo con PDF",
+                pdf=(io.BytesIO(self.PDF + b"actualizado"), "final.pdf"),
+            ),
+            content_type="multipart/form-data",
+        )
+
+        with self.app.app_context():
+            documentos = db.session.scalars(select(Documento)).all()
+            self.assertEqual(len(documentos), 1)
+            self.assertEqual(documentos[0].nombre_original, "final.pdf")
+            nuevo = documentos[0].nombre_almacenado
+        self.assertFalse((Path(self.docs) / anterior).exists())
+        self.assertTrue((Path(self.docs) / nuevo).is_file())
+
+    def test_pdf_invalido_no_registra_material(self):
+        self.login()
+        r = self.post(
+            "/trabajos/nuevo",
+            dict(
+                self.DATOS,
+                titulo="PDF inválido",
+                pdf=(io.BytesIO(b"no es un pdf"), "malo.pdf"),
+            ),
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(b"PDF", r.data)
+        self.assertEqual(len(self.q("SELECT 1 FROM trabajo_grado")), 1)
+        self.assertEqual(len(self.q("SELECT 1 FROM documento")), 0)
 
     def test_modificar_y_baja(self):
         self.login()

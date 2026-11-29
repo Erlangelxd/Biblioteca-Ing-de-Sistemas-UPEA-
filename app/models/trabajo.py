@@ -58,10 +58,20 @@ class TrabajoGrado(db.Model):
     ejemplares: Mapped[list["Ejemplar"]] = relationship(
         back_populates="trabajo", cascade="all, delete-orphan", order_by="Ejemplar.id_ejemplar"
     )
+    documentos: Mapped[list["Documento"]] = relationship(
+        back_populates="trabajo", cascade="all, delete-orphan", order_by="Documento.id_documento"
+    )
 
     @property
     def autores_texto(self) -> str:
         return "; ".join(a.nombre for a in self.autores)
+
+    @property
+    def documento_principal(self) -> "Documento | None":
+        for documento in self.documentos:
+            if documento.principal:
+                return documento
+        return self.documentos[0] if self.documentos else None
 
     @property
     def total_ejemplares(self) -> int:
@@ -77,6 +87,37 @@ class TrabajoGrado(db.Model):
 
     def __repr__(self):
         return f"<TrabajoGrado {self.titulo}>"
+
+
+class Documento(db.Model):
+    """PDF asociado a un material; el archivo vive fuera de la base."""
+
+    __tablename__ = "documento"
+    __table_args__ = (
+        CheckConstraint("length(nombre_original) <= 255", name="ck_documento_nombre"),
+        CheckConstraint("length(nombre_almacenado) <= 80", name="ck_documento_almacenado"),
+        CheckConstraint("length(tipo_mime) <= 100", name="ck_documento_mime"),
+        CheckConstraint("tamano_bytes > 0", name="ck_documento_tamano"),
+    )
+
+    id_documento: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    id_trabajo: Mapped[int] = mapped_column(
+        ForeignKey("trabajo_grado.id_trabajo", ondelete="CASCADE"), nullable=False
+    )
+    nombre_original: Mapped[str] = mapped_column(String(255), nullable=False)
+    nombre_almacenado: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    tipo_mime: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="application/pdf"
+    )
+    tamano_bytes: Mapped[int] = mapped_column(nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    fecha_carga: Mapped[str] = mapped_column(String(10), nullable=False)
+    principal: Mapped[bool] = mapped_column(nullable=False, default=True)
+
+    trabajo: Mapped[TrabajoGrado] = relationship(back_populates="documentos")
+
+    def __repr__(self):
+        return f"<Documento {self.nombre_original}>"
 
 
 class Ejemplar(db.Model):
@@ -112,3 +153,4 @@ Index("ix_trabajo_gestion", TrabajoGrado.gestion)
 Index("ix_trabajo_tutor", TrabajoGrado.id_tutor)
 Index("ix_trabajo_tutor_metodologico", TrabajoGrado.id_tutor_metodologico)
 Index("ix_ejemplar_trabajo", Ejemplar.id_trabajo)
+Index("ix_documento_trabajo", Documento.id_trabajo)

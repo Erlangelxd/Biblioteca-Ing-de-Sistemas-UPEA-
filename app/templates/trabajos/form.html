@@ -10,7 +10,7 @@
 
 <div class="card">
   <div class="card-body p-4">
-    <form method="post">{{ csrf() }}
+    <form method="post" enctype="multipart/form-data">{{ csrf() }}
       {{ campo('titulo', 'Título', f, errores, requerido=True) }}
 
       <div class="row g-3">
@@ -20,6 +20,16 @@
       </div>
 
       {{ campo('autores', 'Autor(es)', f, errores, requerido=True, ayuda='Separe varios autores con punto y coma (;).') }}
+
+      <div class="mb-3">
+        <label class="form-label" for="pdf">Documento PDF</label>
+        <input class="form-control{{ ' is-invalid' if errores and errores.get('pdf') }}" type="file" name="pdf" id="pdf" accept="application/pdf">
+        {% if errores and errores.get('pdf') %}<div class="invalid-feedback">{{ errores['pdf'] }}</div>{% endif %}
+        <div class="form-text">Opcional. Tesis, proyecto de grado o trabajo dirigido; máximo {{ MAX_PDF_MB }} MB.</div>
+        {% if t and t.documento_principal %}
+        <div class="form-text">PDF actual: <strong>{{ t.documento_principal.nombre_original }}</strong>. Si selecciona otro, se reemplaza.</div>
+        {% endif %}
+      </div>
 
       <div class="row g-3">
         <div class="col-12 col-md-6">{{ campo('tutor_nombre', 'Tutor', f, errores) }}</div>

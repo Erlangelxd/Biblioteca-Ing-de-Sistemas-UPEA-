@@ -1,12 +1,13 @@
 """Inicio y catálogo público."""
 from datetime import date
 
-from flask import Blueprint, abort, current_app, render_template, request
+from flask import Blueprint, abort, current_app, render_template, request, send_file
 from sqlalchemy import func, select
 
 from ...extensions import db
 from ...models import AreaTematica, Prestamo, TrabajoGrado
 from ...seguridad import login_requerido
+from ...services.documentos import ErrorArchivo, ruta_documento
 from ...services.trabajos import consultar_trabajos
 from ...utilidades import enlaces_pagina, fila_trabajo, paginar
 
@@ -65,4 +66,33 @@ def catalogo():
         areas=areas,
         anios=anios,
         parametros=enlaces_pagina(),
+    )
+
+
+@bp.route("/catalogo/<int:id_trabajo>/pdf")
+def catalogo_pdf(id_trabajo):
+    """Vista previa pública, solo para materiales publicables."""
+    if not current_app.config["CATALOGO_PUBLICO"]:
+        abort(404)
+
+    trabajo = db.session.get(TrabajoGrado, id_trabajo)
+    if trabajo is None or not trabajo.activo or not trabajo.autoriza_publicacion:
+        abort(404)
+
+    documento = trabajo.documento_principal
+    if documento is None:
+        abort(404)
+    try:
+        ruta = ruta_documento(documento)
+    except ErrorArchivo:
+        abort(404)
+    if not ruta.is_file():
+        abort(404)
+
+    return send_file(
+        ruta,
+        mimetype=documento.tipo_mime,
+        download_name=documento.nombre_original,
+        as_attachment=False,
+        conditional=True,
     )

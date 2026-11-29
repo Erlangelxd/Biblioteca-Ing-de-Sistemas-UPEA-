@@ -63,7 +63,7 @@
   <div class="table-responsive">
     <table class="table table-hover align-middle tabla-datos">
       <thead>
-        <tr><th>Título</th><th>Autor(es)</th><th>Año</th><th>Área</th><th>Ubicación</th><th>Estado</th></tr>
+        <tr><th>Título</th><th>Autor(es)</th><th>Año</th><th>Área</th><th>Ubicación</th><th>Estado</th><th>PDF</th></tr>
       </thead>
       <tbody>
         {% for t in filas %}
@@ -77,9 +77,14 @@
           <td data-label="Área">{{ t.area or '—' }}</td>
           <td data-label="Ubicación">{{ t.ubicacion or '—' }}</td>
           <td data-label="Estado">{{ badge_estado(t.estado[0], t.estado[1]) }}</td>
+          <td data-label="PDF">
+            {% if t.tiene_pdf %}
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('main.catalogo_pdf', id_trabajo=t.id_trabajo) }}" target="_blank" rel="noopener">{{ icono('ojo') }} Ver PDF</a>
+            {% else %}—{% endif %}
+          </td>
         </tr>
         {% else %}
-        <tr><td colspan="6"><div class="empty-state">{{ icono('buscar') }} No se encontró material con esos criterios.</div></td></tr>
+        <tr><td colspan="7"><div class="empty-state">{{ icono('buscar') }} No se encontró material con esos criterios.</div></td></tr>
         {% endfor %}
       </tbody>
     </table>

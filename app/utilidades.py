@@ -38,6 +38,7 @@ def fila_trabajo(trabajo):
     """Convierte el modelo ORM en el diccionario que consumen las plantillas."""
     total = trabajo.total_ejemplares
     disponibles = trabajo.disponibles
+    documento = trabajo.documento_principal
     return {
         "id_trabajo": trabajo.id_trabajo,
         "titulo": trabajo.titulo,
@@ -46,6 +47,8 @@ def fila_trabajo(trabajo):
         "tutor_metodologico": (
             trabajo.tutor_metodologico.nombre if trabajo.tutor_metodologico else None
         ),
+        "tiene_pdf": documento is not None,
+        "documento_nombre": documento.nombre_original if documento else None,
         "gestion": trabajo.gestion,
         "area": trabajo.area.nombre if trabajo.area else None,
         "ubicacion": trabajo.ubicacion_principal,

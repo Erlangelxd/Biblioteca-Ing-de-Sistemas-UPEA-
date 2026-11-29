@@ -1,5 +1,5 @@
 """Procesos 2.0 y 4.0: trabajos de grado y ejemplares (RF03–RF07)."""
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
 from sqlalchemy import desc, select
 from sqlalchemy.orm import joinedload
 
@@ -8,6 +8,7 @@ from ...extensions import db
 from ...models import AreaTematica, Ejemplar, Prestamo, TrabajoGrado
 from ...seguridad import admin_requerido, login_requerido
 from ...services import ErrorNegocio, agregar_ejemplar, dar_de_baja, modificar_trabajo, registrar_trabajo
+from ...services.documentos import ErrorArchivo, ruta_documento
 from ...services.trabajos import consultar_trabajos
 from ...utilidades import enlaces_pagina, estado_trabajo, fila_trabajo, paginar
 
@@ -83,9 +84,11 @@ def nuevo():
         datos, errores = validacion.trabajo(request.form, nuevo=True)
         if not errores:
             try:
-                id_trabajo = registrar_trabajo(datos)
+                id_trabajo = registrar_trabajo(datos, request.files.get("pdf"))
                 flash("Material registrado correctamente.", "success")
                 return redirect(url_for("trabajos.detalle", id_trabajo=id_trabajo))
+            except ErrorArchivo as error:
+                errores["pdf"] = str(error)
             except ErrorNegocio as error:
                 errores["titulo"] = str(error)
         return _form("Registrar material bibliográfico", request.form, errores, False)
@@ -103,9 +106,11 @@ def editar(id_trabajo):
         datos, errores = validacion.trabajo(request.form, nuevo=False)
         if not errores:
             try:
-                modificar_trabajo(id_trabajo, datos)
+                modificar_trabajo(id_trabajo, datos, request.files.get("pdf"))
                 flash("Datos del material actualizados.", "success")
                 return redirect(url_for("trabajos.detalle", id_trabajo=id_trabajo))
+            except ErrorArchivo as error:
+                errores["pdf"] = str(error)
             except ErrorNegocio as error:
                 errores["titulo"] = str(error)
         return _form("Modificar material bibliográfico", request.form, errores, True, trabajo)
@@ -139,6 +144,33 @@ def baja(id_trabajo):
     except ErrorNegocio as error:
         flash(str(error), "error")
         return redirect(url_for("trabajos.detalle", id_trabajo=id_trabajo))
+
+
+@bp.route("/<int:id_trabajo>/pdf")
+@login_requerido
+def pdf(id_trabajo):
+    """Previsualiza el PDF del material dentro del navegador."""
+    trabajo = db.session.get(TrabajoGrado, id_trabajo)
+    if trabajo is None or not trabajo.activo:
+        abort(404)
+
+    documento = trabajo.documento_principal
+    if documento is None:
+        abort(404)
+    try:
+        ruta = ruta_documento(documento)
+    except ErrorArchivo:
+        abort(404)
+    if not ruta.is_file():
+        abort(404)
+
+    return send_file(
+        ruta,
+        mimetype=documento.tipo_mime,
+        download_name=documento.nombre_original,
+        as_attachment=False,
+        conditional=True,
+    )
 
 
 @bp.route("/<int:id_trabajo>/ejemplar", methods=["POST"])
