@@ -9,6 +9,56 @@ import sqlite3
 from pathlib import Path
 
 
+def migrar_tutor_metodologico(ruta: str | Path) -> bool:
+    """Agrega el tutor metodológico y sus índices conservando los datos.
+
+    Devuelve True si aplicó algún cambio. Es idempotente: en bases nuevas, o ya
+    actualizadas, no hace nada.
+    """
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return False
+
+    conexion = sqlite3.connect(ruta)
+    try:
+        existe = conexion.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='trabajo_grado'"
+        ).fetchone()
+        if not existe:
+            return False
+
+        columnas = {
+            registro[1] for registro in conexion.execute("PRAGMA table_info(trabajo_grado)")
+        }
+        cambiado = False
+        if "id_tutor_metodologico" not in columnas:
+            conexion.execute(
+                "ALTER TABLE trabajo_grado "
+                "ADD COLUMN id_tutor_metodologico INTEGER "
+                "REFERENCES tutor(id_tutor) ON DELETE SET NULL"
+            )
+            cambiado = True
+
+        indices = {
+            registro[1] for registro in conexion.execute("PRAGMA index_list(trabajo_grado)")
+        }
+        for nombre, columna in (
+            ("ix_trabajo_tutor", "id_tutor"),
+            ("ix_trabajo_tutor_metodologico", "id_tutor_metodologico"),
+        ):
+            if nombre not in indices:
+                conexion.execute(
+                    f"CREATE INDEX IF NOT EXISTS {nombre} "
+                    f"ON trabajo_grado ({columna})"
+                )
+                cambiado = True
+
+        conexion.commit()
+        return cambiado
+    finally:
+        conexion.close()
+
+
 def migrar_modalidad_libro(ruta: str | Path) -> bool:
     """Permite la modalidad «libro» en trabajo_grado conservando los datos.
 

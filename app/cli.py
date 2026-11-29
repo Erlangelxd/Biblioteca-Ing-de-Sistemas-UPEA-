@@ -8,7 +8,7 @@ from flask import current_app
 from sqlalchemy.engine import make_url
 
 from .extensions import db
-from .migraciones import migrar_modalidad_libro
+from .migraciones import migrar_modalidad_libro, migrar_tutor_metodologico
 from .services import crear_usuario
 
 
@@ -25,6 +25,7 @@ def _actualizar_esquema():
     db.session.remove()
     if ruta.exists():
         migrar_modalidad_libro(ruta)
+        migrar_tutor_metodologico(ruta)
     db.create_all()
 
 
@@ -40,10 +41,15 @@ def registrar_comandos(app):
         """Actualiza el esquema SQLite para admitir la modalidad «Libro»."""
         ruta = _ruta_sqlite()
         db.session.remove()
-        cambiado = migrar_modalidad_libro(ruta) if ruta.exists() else False
+        cambios = []
+        if ruta.exists():
+            if migrar_modalidad_libro(ruta):
+                cambios.append("modalidad «Libro»")
+            if migrar_tutor_metodologico(ruta):
+                cambios.append("tutor metodológico")
         db.create_all()
-        if cambiado:
-            click.echo("Esquema actualizado: modalidad «Libro» habilitada.")
+        if cambios:
+            click.echo("Esquema actualizado: " + " y ".join(cambios) + ".")
         else:
             click.echo("El esquema ya está actualizado.")
 

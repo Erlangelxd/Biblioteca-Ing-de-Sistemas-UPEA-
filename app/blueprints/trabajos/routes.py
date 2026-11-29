@@ -118,6 +118,9 @@ def editar(id_trabajo):
         "fecha_recepcion": trabajo.fecha_recepcion,
         "autores": trabajo.autores_texto,
         "tutor_nombre": trabajo.tutor.nombre if trabajo.tutor else "",
+        "tutor_metodologico_nombre": (
+            trabajo.tutor_metodologico.nombre if trabajo.tutor_metodologico else ""
+        ),
         "id_area": trabajo.id_area,
         "area_nueva": "",
         "cd_entregado": trabajo.cd_entregado,

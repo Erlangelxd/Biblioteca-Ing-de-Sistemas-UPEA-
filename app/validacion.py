@@ -46,6 +46,7 @@ def trabajo(f, nuevo=True):
     if not d["autores"]: e["autores"] = "Escriba al menos un autor."
     elif any(len(a) > 80 for a in d["autores"]): e["autores"] = "Cada nombre admite hasta 80 caracteres."
     d["tutor_nombre"] = _t(f, "tutor_nombre")[:80]
+    d["tutor_metodologico_nombre"] = _t(f, "tutor_metodologico_nombre")[:80]
     d["area_nueva"] = _t(f, "area_nueva")[:60]
     try: d["id_area"] = int(_t(f, "id_area")) if _t(f, "id_area") else None
     except ValueError: d["id_area"] = None

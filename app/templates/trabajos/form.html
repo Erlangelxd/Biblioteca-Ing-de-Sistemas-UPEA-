@@ -22,8 +22,12 @@
       {{ campo('autores', 'Autor(es)', f, errores, requerido=True, ayuda='Separe varios autores con punto y coma (;).') }}
 
       <div class="row g-3">
-        <div class="col-12 col-md-4">{{ campo('tutor_nombre', 'Tutor', f, errores) }}</div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-6">{{ campo('tutor_nombre', 'Tutor', f, errores) }}</div>
+        <div class="col-12 col-md-6">{{ campo('tutor_metodologico_nombre', 'Tutor metodológico', f, errores) }}</div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
           <div class="mb-3">
             <label class="form-label" for="id_area">Área temática</label>
             <select class="form-select" name="id_area" id="id_area">
@@ -32,7 +36,7 @@
             </select>
           </div>
         </div>
-        <div class="col-12 col-md-4">{{ campo('area_nueva', '…o escriba un área nueva', f, errores) }}</div>
+        <div class="col-12 col-md-6">{{ campo('area_nueva', '…o escriba un área nueva', f, errores) }}</div>
       </div>
 
       {% if not editar %}

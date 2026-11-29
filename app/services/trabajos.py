@@ -21,6 +21,17 @@ def _tutor_por_nombre(nombre):
     return tutor or Tutor(nombre=nombre)
 
 
+def _resolver_tutores(datos):
+    """Devuelve el tutor guía y el metodológico, reutilizando el catálogo."""
+    tutor = _tutor_por_nombre(datos["tutor_nombre"]) if datos.get("tutor_nombre") else None
+    tutor_metodologico = (
+        _tutor_por_nombre(datos["tutor_metodologico_nombre"])
+        if datos.get("tutor_metodologico_nombre")
+        else None
+    )
+    return tutor, tutor_metodologico
+
+
 def _resolver_autores(nombres):
     autores, vistos = [], set()
     for nombre in nombres:
@@ -57,7 +68,7 @@ def registrar_trabajo(datos):
         raise ErrorNegocio("Ya existe un trabajo con ese título y esa gestión.")
 
     area = _resolver_area(datos)
-    tutor = _tutor_por_nombre(datos["tutor_nombre"]) if datos.get("tutor_nombre") else None
+    tutor, tutor_metodologico = _resolver_tutores(datos)
     autores = _resolver_autores(datos["autores"])
 
     constructor = (
@@ -67,6 +78,7 @@ def registrar_trabajo(datos):
         .con_autorizacion(datos["autoriza_publicacion"])
         .con_area(area)
         .con_tutor(tutor)
+        .con_tutor_metodologico(tutor_metodologico)
         .con_autores(autores)
         .con_ejemplares(datos["num_ejemplares"], datos["ubicacion"])
     )
@@ -89,7 +101,7 @@ def modificar_trabajo(id_trabajo, datos):
         raise ErrorNegocio("Ya existe otro trabajo con ese título y esa gestión.")
 
     area = _resolver_area(datos)
-    tutor = _tutor_por_nombre(datos["tutor_nombre"]) if datos.get("tutor_nombre") else None
+    tutor, tutor_metodologico = _resolver_tutores(datos)
     autores = _resolver_autores(datos["autores"])
 
     with transaccion():
@@ -102,6 +114,7 @@ def modificar_trabajo(id_trabajo, datos):
         trabajo.autoriza_publicacion = datos["autoriza_publicacion"]
         trabajo.area = area
         trabajo.tutor = tutor
+        trabajo.tutor_metodologico = tutor_metodologico
         trabajo.autores = autores
 
 
@@ -153,6 +166,8 @@ def consultar_trabajos(args, solo_publicables=False):
         select(TrabajoGrado)
         .options(
             joinedload(TrabajoGrado.area),
+            joinedload(TrabajoGrado.tutor),
+            joinedload(TrabajoGrado.tutor_metodologico),
             selectinload(TrabajoGrado.autores),
             selectinload(TrabajoGrado.ejemplares),
         )
@@ -174,6 +189,14 @@ def consultar_trabajos(args, solo_publicables=False):
         patron = f"%{normalizar(autor)}%"
         consulta = consulta.where(
             TrabajoGrado.autores.any(func.norm(Autor.nombre).like(patron))
+        )
+
+    tutor = (args.get("tutor") or "").strip()
+    if tutor:
+        patron = f"%{normalizar(tutor)}%"
+        consulta = consulta.where(
+            TrabajoGrado.tutor.has(func.norm(Tutor.nombre).like(patron))
+            | TrabajoGrado.tutor_metodologico.has(func.norm(Tutor.nombre).like(patron))
         )
 
     if (args.get("anio") or "").isdigit():

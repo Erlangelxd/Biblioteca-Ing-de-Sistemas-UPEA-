@@ -12,8 +12,16 @@ from sqlalchemy import func, select, text
 
 from app import create_app, seguridad
 from app.extensions import db
-from app.migraciones import migrar_modalidad_libro
-from app.models import AreaTematica, Autor, Ejemplar, Prestamo, Solicitante, TrabajoGrado
+from app.migraciones import migrar_modalidad_libro, migrar_tutor_metodologico
+from app.models import (
+    AreaTematica,
+    Autor,
+    Ejemplar,
+    Prestamo,
+    Solicitante,
+    TrabajoGrado,
+    Tutor,
+)
 from app.seed import LIBROS
 from app.services import crear_usuario
 from app.services.reportes import REPORTES
@@ -41,6 +49,8 @@ class Base(unittest.TestCase):
                 fecha_recepcion=date.today().isoformat(),
                 autoriza_publicacion=True,
                 area=AreaTematica(nombre="Programación"),
+                tutor=Tutor(nombre="Tutor Guía"),
+                tutor_metodologico=Tutor(nombre="Tutora Metodológica"),
             )
             trabajo.autores.append(Autor(nombre="Autora Prueba"))
             trabajo.ejemplares.append(Ejemplar(codigo="TG-0001-1", ubicacion="Estante 1"))
@@ -154,6 +164,7 @@ class TrabajoTests(Base):
         "fecha_recepcion": "2026-11-01",
         "autores": "Autor A; Autor B",
         "tutor_nombre": "Tutor X",
+        "tutor_metodologico_nombre": "Tutora Metodológica X",
         "num_ejemplares": "2",
         "ubicacion": "Estante 2",
         "area_nueva": "Redes",
@@ -168,6 +179,14 @@ class TrabajoTests(Base):
         self.assertEqual(
             self.q("SELECT a.nombre FROM trabajo_grado t JOIN area_tematica a USING(id_area) WHERE id_trabajo=2")[0][0],
             "Redes",
+        )
+        self.assertEqual(
+            self.q(
+                "SELECT tm.nombre FROM trabajo_grado t "
+                "JOIN tutor tm ON tm.id_tutor = t.id_tutor_metodologico "
+                "WHERE t.id_trabajo = 2"
+            )[0][0],
+            "Tutora Metodológica X",
         )
         self.post("/trabajos/nuevo", dict(self.DATOS, titulo="NUEVO TRABAJO"))  # duplicado (mayúsculas)
         self.assertEqual(len(self.q("SELECT 1 FROM trabajo_grado")), 2)
@@ -188,6 +207,15 @@ class TrabajoTests(Base):
         self.assertIn(b"Trabajo de prueba", self.c.get("/trabajos/?area=1&anio=2024&estado=disponible").data)
         self.assertIn(b"Trabajo de prueba", self.c.get("/trabajos/?modalidad=tesis").data)
         self.assertNotIn(b"Trabajo de prueba", self.c.get("/trabajos/?modalidad=proyecto").data)
+
+    def test_busqueda_por_tutor_y_tutor_metodologico(self):
+        self.login("consulta")
+        self.assertIn(b"Trabajo de prueba", self.c.get("/trabajos/?tutor=guia").data)
+        self.assertIn(b"Trabajo de prueba", self.c.get("/trabajos/?tutor=METODOLOGICA").data)
+        self.assertNotIn(b"Trabajo de prueba", self.c.get("/trabajos/?tutor=inexistente").data)
+        ficha = self.c.get("/trabajos/1")
+        self.assertIn("Tutor metodológico".encode(), ficha.data)
+        self.assertIn("Tutora Metodológica".encode(), ficha.data)
 
     def test_modificar_y_baja(self):
         self.login()
@@ -421,6 +449,10 @@ class MigracionTests(unittest.TestCase):
             con = sqlite3.connect(tmp.name)
             con.executescript(
                 """
+                CREATE TABLE tutor (
+                    id_tutor INTEGER NOT NULL PRIMARY KEY,
+                    nombre VARCHAR(80) NOT NULL UNIQUE
+                );
                 CREATE TABLE trabajo_grado (
                     id_trabajo INTEGER NOT NULL PRIMARY KEY,
                     titulo VARCHAR(250) NOT NULL,
@@ -452,6 +484,8 @@ class MigracionTests(unittest.TestCase):
 
             self.assertTrue(migrar_modalidad_libro(tmp.name))
             self.assertFalse(migrar_modalidad_libro(tmp.name))  # idempotente
+            self.assertTrue(migrar_tutor_metodologico(tmp.name))
+            self.assertFalse(migrar_tutor_metodologico(tmp.name))  # idempotente
 
             con = sqlite3.connect(tmp.name)
             try:
@@ -478,6 +512,17 @@ class MigracionTests(unittest.TestCase):
                     ).fetchone()[0],
                     1,
                 )
+                columnas = {
+                    fila[1]
+                    for fila in con.execute("PRAGMA table_info(trabajo_grado)")
+                }
+                self.assertIn("id_tutor_metodologico", columnas)
+                indices = {
+                    fila[1]
+                    for fila in con.execute("PRAGMA index_list(trabajo_grado)")
+                }
+                self.assertIn("ix_trabajo_tutor", indices)
+                self.assertIn("ix_trabajo_tutor_metodologico", indices)
             finally:
                 con.close()
         finally:

@@ -31,7 +31,13 @@ class Tutor(db.Model):
     id_tutor: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     nombre: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
 
-    trabajos: Mapped[list["TrabajoGrado"]] = relationship(back_populates="tutor")
+    trabajos: Mapped[list["TrabajoGrado"]] = relationship(
+        back_populates="tutor", foreign_keys="TrabajoGrado.id_tutor"
+    )
+    trabajos_metodologicos: Mapped[list["TrabajoGrado"]] = relationship(
+        back_populates="tutor_metodologico",
+        foreign_keys="TrabajoGrado.id_tutor_metodologico",
+    )
 
     def __repr__(self):
         return f"<Tutor {self.nombre}>"

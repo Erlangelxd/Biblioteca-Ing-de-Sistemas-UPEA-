@@ -19,6 +19,7 @@ class TrabajoGradoBuilder:
         self._autoriza_publicacion = False
         self._area: AreaTematica | None = None
         self._tutor: Tutor | None = None
+        self._tutor_metodologico: Tutor | None = None
         self._autores: list[Autor] = []
         self._num_ejemplares = 1
         self._ubicacion = ""
@@ -43,6 +44,12 @@ class TrabajoGradoBuilder:
         self._tutor = tutor
         return self
 
+    def con_tutor_metodologico(
+        self, tutor_metodologico: Tutor | None
+    ) -> "TrabajoGradoBuilder":
+        self._tutor_metodologico = tutor_metodologico
+        return self
+
     def con_autores(self, autores: list[Autor]) -> "TrabajoGradoBuilder":
         self._autores = list(autores)
         return self
@@ -64,6 +71,7 @@ class TrabajoGradoBuilder:
             autoriza_publicacion=self._autoriza_publicacion,
             area=self._area,
             tutor=self._tutor,
+            tutor_metodologico=self._tutor_metodologico,
             autores=list(self._autores),
         )
 

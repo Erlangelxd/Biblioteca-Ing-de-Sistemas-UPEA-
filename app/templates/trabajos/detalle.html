@@ -27,6 +27,8 @@
       <dd class="col-sm-8 col-lg-9">{{ autores|join('; ') or '—' }}</dd>
       <dt class="col-sm-4 col-lg-3 text-muted">Tutor</dt>
       <dd class="col-sm-8 col-lg-9">{{ t.tutor.nombre if t.tutor else '—' }}</dd>
+      <dt class="col-sm-4 col-lg-3 text-muted">Tutor metodológico</dt>
+      <dd class="col-sm-8 col-lg-9">{{ t.tutor_metodologico.nombre if t.tutor_metodologico else '—' }}</dd>
       <dt class="col-sm-4 col-lg-3 text-muted">Gestión</dt>
       <dd class="col-sm-8 col-lg-9">{{ t.gestion }}</dd>
       <dt class="col-sm-4 col-lg-3 text-muted">Modalidad</dt>

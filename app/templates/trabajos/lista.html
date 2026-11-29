@@ -16,7 +16,7 @@
   <div class="card-body">
     <form method="get">
       <div class="row g-3 align-items-end">
-        <div class="col-12 col-lg-4">
+        <div class="col-12 col-lg-3">
           <label class="form-label" for="q">Título o palabra clave</label>
           <input class="form-control" name="q" id="q" value="{{ g.get('q','') }}">
         </div>
@@ -24,14 +24,18 @@
           <label class="form-label" for="autor">Autor</label>
           <input class="form-control" name="autor" id="autor" value="{{ g.get('autor','') }}">
         </div>
-        <div class="col-6 col-sm-3 col-lg-2">
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label class="form-label" for="tutor">Tutor (guía o metodológico)</label>
+          <input class="form-control" name="tutor" id="tutor" value="{{ g.get('tutor','') }}" placeholder="Nombre del tutor">
+        </div>
+        <div class="col-6 col-sm-3 col-lg-3">
           <label class="form-label" for="anio">Año</label>
           <select class="form-select" name="anio" id="anio">
             <option value="">Todos</option>
             {% for a in anios %}<option value="{{ a }}" {{ 'selected' if g.get('anio') == a|string }}>{{ a }}</option>{% endfor %}
           </select>
         </div>
-        <div class="col-6 col-sm-3 col-lg-3">
+        <div class="col-12 col-sm-6 col-lg-3">
           <label class="form-label" for="area">Área temática</label>
           <select class="form-select" name="area" id="area">
             <option value="">Todas</option>
@@ -70,20 +74,24 @@
   <div class="table-responsive">
     <table class="table table-hover align-middle tabla-datos">
       <thead>
-        <tr><th>Título</th><th>Autor(es)</th><th>Año</th><th>Área</th><th>Ubicación</th><th>Estado</th></tr>
+        <tr><th>Título</th><th>Autor(es)</th><th>Tutor(es)</th><th>Año</th><th>Área</th><th>Ubicación</th><th>Estado</th></tr>
       </thead>
       <tbody>
         {% for t in filas %}
         <tr>
           <td class="celda-principal" data-label="Título"><a href="{{ url_for('trabajos.detalle', id_trabajo=t.id_trabajo) }}">{{ t.titulo }}</a></td>
           <td data-label="Autor(es)">{{ t.autores or '—' }}</td>
+          <td data-label="Tutor(es)">
+            {{ t.tutor or '—' }}
+            {% if t.tutor_metodologico %}<div class="small text-muted">Metodológico: {{ t.tutor_metodologico }}</div>{% endif %}
+          </td>
           <td data-label="Año">{{ t.gestion }}</td>
           <td data-label="Área">{{ t.area or '—' }}</td>
           <td data-label="Ubicación">{{ t.ubicacion or '—' }}</td>
           <td data-label="Estado">{{ badge_estado(t.estado[0], t.estado[1]) }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="6"><div class="empty-state">{{ icono('libro') }} No se encontró material con esos criterios.</div></td></tr>
+        <tr><td colspan="7"><div class="empty-state">{{ icono('libro') }} No se encontró material con esos criterios.</div></td></tr>
         {% endfor %}
       </tbody>
     </table>

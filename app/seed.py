@@ -221,6 +221,7 @@ def cargar():
                 autoriza_publicacion=True,
                 area=areas[area],
                 tutor=tutores[i % 3],
+                tutor_metodologico=tutores[(i + 1) % 3],
                 autores=[Autor(nombre=nombre) for nombre in autores],
             )
             db.session.add(trabajo)

@@ -103,7 +103,7 @@ app = create_app("testing", {"SQLALCHEMY_DATABASE_URI": "sqlite:////tmp/prueba.s
 
 ## 4. Builder: `TrabajoGradoBuilder`
 
-Registrar un trabajo de grado combina datos simples (título, gestión, modalidad) con relaciones (área, tutor, autores) y una colección de ejemplares cuyos códigos dependen del identificador del trabajo. El Builder separa esa construcción del guardado:
+Registrar un trabajo de grado combina datos simples (título, gestión, modalidad) con relaciones (área, tutor guía, tutor metodológico, autores) y una colección de ejemplares cuyos códigos dependen del identificador del trabajo. El Builder separa esa construcción del guardado:
 
 ```python
 constructor = (
@@ -113,6 +113,7 @@ constructor = (
     .con_autorizacion(True)
     .con_area(area)
     .con_tutor(tutor)
+    .con_tutor_metodologico(tutor_metodologico)
     .con_autores(autores)
     .con_ejemplares(2, "Estante 1")
 )

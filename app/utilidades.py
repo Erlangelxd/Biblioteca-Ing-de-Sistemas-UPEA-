@@ -42,6 +42,10 @@ def fila_trabajo(trabajo):
         "id_trabajo": trabajo.id_trabajo,
         "titulo": trabajo.titulo,
         "autores": trabajo.autores_texto,
+        "tutor": trabajo.tutor.nombre if trabajo.tutor else None,
+        "tutor_metodologico": (
+            trabajo.tutor_metodologico.nombre if trabajo.tutor_metodologico else None
+        ),
         "gestion": trabajo.gestion,
         "area": trabajo.area.nombre if trabajo.area else None,
         "ubicacion": trabajo.ubicacion_principal,

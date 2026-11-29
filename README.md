@@ -29,11 +29,11 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 
 ## 1. Características principales
 
-- Registro de material bibliográfico: libros y trabajos de grado (tesis, proyecto de grado, trabajo dirigido) con autores, tutor, área temática y ejemplares.
+- Registro de material bibliográfico: libros y trabajos de grado (tesis, proyecto de grado, trabajo dirigido) con autores, tutor guía, tutor metodológico, área temática y ejemplares.
 - Modalidad **Libro** con ejemplares prestables y búsqueda dentro del mismo catálogo.
 - Carga opcional de 12 libros famosos de desarrollo de software con `seed-libros`.
 - Baja lógica de material, conservando el historial de préstamos.
-- Catálogo con búsqueda por título, autor, área, gestión y modalidad, **sin distinguir tildes ni mayúsculas**.
+- Catálogo con búsqueda por título, autor, **tutor (guía o metodológico)**, área, gestión y modalidad, **sin distinguir tildes ni mayúsculas**.
 - Gestión de solicitantes (estudiantes y docentes) por CI o matrícula.
 - Préstamos **internos** (consulta en sala) y **externos** (a domicilio), con devoluciones, renovaciones y alertas de retraso.
 - Expedición de **comprobante imprimible** de préstamo.
@@ -53,7 +53,7 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 | ORM | Flask-SQLAlchemy `>=3.1,<4` sobre SQLAlchemy `>=2.0,<3` |
 | Arquitectura | Monolito modular: fábrica de aplicación, blueprints, servicios y modelos |
 | Frontend | Plantillas Jinja2, Bootstrap 5.3.3 local y CSS institucional (`app/static/estilos.css`) |
-| Pruebas | `unittest` (30 pruebas) |
+| Pruebas | `unittest` (31 pruebas) |
 
 Dependencias: `Flask`, `Flask-SQLAlchemy` y `SQLAlchemy` (ver [`requirements.txt`](requirements.txt)).
 
@@ -114,7 +114,7 @@ Constantes fijas en `app/config.py`: 5 intentos fallidos y 5 minutos de bloqueo,
 |---|---|
 | `flask --app wsgi init-db` | Crea las tablas. |
 | `flask --app wsgi crear-usuario <nombre> [--rol administrador\|consulta]` | Crea un usuario (pide la contraseña). |
-| `flask --app wsgi migrar-db` | Actualiza una base existente para admitir la modalidad «Libro». |
+| `flask --app wsgi migrar-db` | Actualiza una base existente: modalidad «Libro» y tutor metodológico. |
 | `flask --app wsgi seed-demo` | Carga datos ficticios y los libros de referencia. **No usar en producción.** |
 | `flask --app wsgi seed-libros` | Carga solo los libros de referencia, sin borrar datos existentes. |
 | `flask --app wsgi backup [--destino CARPETA]` | Copia de seguridad consistente de la base. |
@@ -132,7 +132,7 @@ Constantes fijas en `app/config.py`: 5 intentos fallidos y 5 minutos de bloqueo,
 
 ### Flujo típico
 
-1. La encargada inicia sesión y registra el trabajo de grado con sus autores, tutor, área y ejemplares.
+1. La encargada inicia sesión y registra el trabajo de grado con sus autores, tutor guía, tutor metodológico, área y ejemplares.
 2. Registra al solicitante (si no existe) indicando CI y, opcionalmente, matrícula.
 3. Registra el préstamo: interno (sala, devolución el mismo día) o externo (a domicilio).
 4. Al retorno, registra la devolución; si procede, renueva el préstamo.
@@ -167,11 +167,11 @@ Todas las rutas que modifican datos son **POST** y llevan token **CSRF**. Roles:
 
 | RF | Funcionalidad | Ruta | Rol |
 |---|---|---|---|
-| RF03 | Registrar trabajo con autores, tutor, área y ejemplares | `/trabajos/nuevo` | A |
-| RF04 | Modificar y dar de baja un trabajo (baja lógica, prohibida con préstamos vigentes) | `/trabajos/<id>/editar`, `/trabajos/<id>/baja` | A |
-| RF05 | Agregar ejemplares a un trabajo existente | `/trabajos/<id>/ejemplar` | A |
-| RF06 | Buscar y filtrar por título, autor, área, gestión y modalidad, ignorando tildes y mayúsculas | `/trabajos/` | A, C |
-| RF07 | Ver ficha del trabajo y estado de disponibilidad de sus ejemplares | `/trabajos/<id>` | A, C |
+| RF03 | Registrar material con autores, tutor guía, tutor metodológico, área y ejemplares | `/trabajos/nuevo` | A |
+| RF04 | Modificar y dar de baja un material (baja lógica, prohibida con préstamos vigentes) | `/trabajos/<id>/editar`, `/trabajos/<id>/baja` | A |
+| RF05 | Agregar ejemplares a un material existente | `/trabajos/<id>/ejemplar` | A |
+| RF06 | Buscar y filtrar por título, autor, tutor, área, gestión y modalidad, ignorando tildes y mayúsculas | `/trabajos/` | A, C |
+| RF07 | Ver ficha del material y estado de disponibilidad de sus ejemplares | `/trabajos/<id>` | A, C |
 
 ### 7.3 Solicitantes y préstamos
 
@@ -270,6 +270,7 @@ Motor **SQLite**, un solo archivo (`instance/biblioteca.sqlite3`). El esquema se
 erDiagram
     AREA_TEMATICA ||--o{ TRABAJO_GRADO : clasifica
     TUTOR         ||--o{ TRABAJO_GRADO : guia
+    TUTOR         ||--o{ TRABAJO_GRADO : asesora_metodologicamente
     TRABAJO_GRADO ||--o{ TRABAJO_AUTOR  : tiene
     AUTOR         ||--o{ TRABAJO_AUTOR  : escribe
     TRABAJO_GRADO ||--o{ EJEMPLAR       : posee
@@ -284,6 +285,7 @@ erDiagram
 |---|---|---|
 | Área temática — Trabajo de grado | 1 : N | `trabajo_grado.id_area` → `area_tematica` (`ON DELETE SET NULL`) |
 | Tutor — Trabajo de grado | 1 : N | `trabajo_grado.id_tutor` → `tutor` (`ON DELETE SET NULL`) |
+| Tutor metodológico — Trabajo de grado | 1 : N | `trabajo_grado.id_tutor_metodologico` → `tutor` (`ON DELETE SET NULL`) |
 | Autor — Trabajo de grado | N : M | tabla intermedia `trabajo_autor` (PK compuesta) |
 | Trabajo de grado — Ejemplar | 1 : N | `ejemplar.id_trabajo` → `trabajo_grado` (`ON DELETE CASCADE`) |
 | Ejemplar — Préstamo | 1 : N | `prestamo.id_ejemplar` → `ejemplar` |
@@ -327,15 +329,16 @@ erDiagram
 | `titulo` | TEXT | NOT NULL, ≤ 250 caracteres |
 | `resumen` | TEXT | NOT NULL, por defecto `''` |
 | `gestion` | INTEGER | NOT NULL, entre 1980 y 2100 |
-| `modalidad` | TEXT | NOT NULL: `tesis` \| `proyecto` \| `dirigido` |
+| `modalidad` | TEXT | NOT NULL: `tesis` \| `proyecto` \| `dirigido` \| `libro` |
 | `fecha_recepcion` | TEXT | NOT NULL, formato AAAA-MM-DD |
 | `cd_entregado` | INTEGER | NOT NULL, 0/1 |
 | `autoriza_publicacion` | INTEGER | NOT NULL, 0/1 |
 | `id_area` | INTEGER | **FK** → `area_tematica` (SET NULL) |
 | `id_tutor` | INTEGER | **FK** → `tutor` (SET NULL) |
+| `id_tutor_metodologico` | INTEGER | **FK** → `tutor` (SET NULL) |
 | `activo` | INTEGER | NOT NULL, 0/1 — baja lógica |
 
-Índices: `ux_trabajo_titulo_gestion` (**UNIQUE** sobre `lower(titulo), gestion`), `ix_trabajo_area`, `ix_trabajo_gestion`.
+Índices: `ux_trabajo_titulo_gestion` (**UNIQUE** sobre `lower(titulo), gestion`), `ix_trabajo_area`, `ix_trabajo_gestion`, `ix_trabajo_tutor`, `ix_trabajo_tutor_metodologico`.
 
 #### `trabajo_autor`
 | Columna | Tipo | Restricciones |
@@ -437,7 +440,7 @@ biblioteca_flask/
 │       └── institucion_logo-*.png
 ├── docs/                        # documentación del Capítulo III y diagramas
 ├── instance/                    # base de datos, clave secreta y respaldos (no versionar)
-├── tests/test_app.py            # 30 pruebas automáticas
+├── tests/test_app.py            # 31 pruebas automáticas
 ├── run.py                       # servidor de desarrollo
 ├── wsgi.py                      # punto de entrada para producción
 ├── requirements.txt
@@ -500,7 +503,7 @@ También funciona con cualquier servidor WSGI (gunicorn, waitress, etc.) apuntan
 
 - **Reglas supuestas**: 7 días de préstamo externo, máximo 2 externos y 1 renovación. Confirmarlas con la encargada antes de usar el sistema en producción.
 - **`seed-demo`** crea usuarios con contraseñas conocidas. No usarlo en un servidor público; crear usuarios reales con `crear-usuario`. **`seed-libros`** solo agrega libros de referencia y no crea usuarios.
-- **Actualización**: si la base se creó antes de existir la modalidad «Libro», ejecutar `flask --app wsgi migrar-db` una vez.
+- **Actualización**: si la base se creó antes de existir la modalidad «Libro» o el tutor metodológico, ejecutar `flask --app wsgi migrar-db` una vez.
 - **En internet**: usar HTTPS, `COOKIE_SEGURA=1`, `SECRET_KEY` propia y `FLASK_DEBUG` apagado.
 - **SQLite** es suficiente para el volumen de una biblioteca de carrera; para varios cientos de usuarios simultáneos convendría PostgreSQL o MySQL.
 - **Respaldos**: la base es un solo archivo; programar copias periódicas.

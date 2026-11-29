@@ -15,10 +15,10 @@ Todos los casos de uso, excepto **CU07**, requieren haber realizado **CU01 Inici
 |---|---|---|---|
 | CU01 | Iniciar sesión | Encargada, Consulta | RF01 |
 | CU02 | Gestionar usuarios y perfiles | Encargada | RF02 |
-| CU03 | Registrar trabajo de grado | Encargada | RF03, RF05 |
-| CU04 | Modificar o dar de baja un trabajo | Encargada | RF04 |
+| CU03 | Registrar material bibliográfico | Encargada | RF03, RF05 |
+| CU04 | Modificar o dar de baja un material | Encargada | RF04 |
 | CU05 | Registrar solicitante | Encargada | RF08 |
-| CU06 | Buscar trabajos y ver su estado | Encargada, Consulta | RF06, RF07 |
+| CU06 | Buscar material y ver su estado | Encargada, Consulta | RF06, RF07 |
 | CU07 | Consultar el catálogo público | Público | — |
 | CU08 | Registrar préstamo o consulta | Encargada | RF09 |
 | CU09 | Registrar devolución | Encargada | RF10 |
@@ -35,13 +35,13 @@ Todos los casos de uso, excepto **CU07**, requieren haber realizado **CU01 Inici
 
 **CU02 Gestionar usuarios y perfiles.** *Pre:* rol administrador. *Flujo:* lista usuarios → crea o edita (nombre, rol, clave) → guarda. *Alternos:* nombre repetido o clave débil → error; intentar desactivarse a sí mismo → rechazado. *Post:* usuario creado, editado o activado/desactivado.
 
-**CU03 Registrar material bibliográfico.** *Pre:* administrador con sesión. *Flujo:* completa título, resumen, gestión, modalidad (tesis, proyecto, dirigido o libro), autores, tutor, área, CD, autorización y cantidad de ejemplares → el sistema valida → guarda el material, autores y ejemplares con código y estado disponible. *Alternos:* título y gestión ya existentes → rechazo; datos inválidos → se muestran los errores. *Post:* material visible en el catálogo interno.
+**CU03 Registrar material bibliográfico.** *Pre:* administrador con sesión. *Flujo:* completa título, resumen, gestión, modalidad (tesis, proyecto, dirigido o libro), autores, tutor guía, tutor metodológico, área, CD, autorización y cantidad de ejemplares → el sistema valida → guarda el material, autores y ejemplares con código y estado disponible. *Alternos:* título y gestión ya existentes → rechazo; datos inválidos → se muestran los errores. *Post:* material visible en el catálogo interno.
 
 **CU04 Modificar o dar de baja.** *Pre:* material existente. *Flujo:* edita datos → guarda; o pide baja → el sistema la registra (lógica) y marca ejemplares en baja. *Alterno:* si algún ejemplar tiene préstamo vigente, la baja se rechaza. *Post:* datos actualizados o material inactivo.
 
 **CU05 Registrar solicitante.** *Flujo:* ingresa nombre, CI, matrícula, tipo, teléfono → guarda. *Alterno:* CI repetida → error. *Post:* solicitante disponible para préstamos.
 
-**CU06 Buscar material y ver su estado.** *Flujo:* ingresa texto y filtros (incluida la modalidad «Libro») → el sistema lista resultados paginados → abre la ficha con ejemplares y disponibilidad. *Alterno:* sin resultados → mensaje. La búsqueda ignora tildes y mayúsculas.
+**CU06 Buscar material y ver su estado.** *Flujo:* ingresa texto y filtros (incluida la modalidad «Libro» y el tutor guía o metodológico) → el sistema lista resultados paginados → abre la ficha con ejemplares y disponibilidad. *Alterno:* sin resultados → mensaje. La búsqueda ignora tildes y mayúsculas.
 
 **CU07 Consultar el catálogo público.** *Pre:* catálogo público activado. *Flujo:* el visitante busca y ve título, autores, gestión, área y disponibilidad. *Nota:* no muestra solicitantes ni préstamos; solo trabajos activos que autorizan publicación.
 

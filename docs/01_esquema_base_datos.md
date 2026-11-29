@@ -10,6 +10,7 @@ Motor: **SQLite** (un solo archivo, `instance/biblioteca.sqlite3`). El esquema s
 |---|---|---|
 | Área temática — Trabajo de grado | 1 : N | `trabajo_grado.id_area` → `area_tematica` (ON DELETE SET NULL) |
 | Tutor — Trabajo de grado | 1 : N | `trabajo_grado.id_tutor` → `tutor` (ON DELETE SET NULL) |
+| Tutor metodológico — Trabajo de grado | 1 : N | `trabajo_grado.id_tutor_metodologico` → `tutor` (ON DELETE SET NULL) |
 | Autor — Trabajo de grado | N : M | tabla intermedia `trabajo_autor` (PK compuesta) |
 | Trabajo de grado — Ejemplar | 1 : N | `ejemplar.id_trabajo` → `trabajo_grado` (ON DELETE CASCADE) |
 | Ejemplar — Préstamo | 1 : N | `prestamo.id_ejemplar` → `ejemplar` |
@@ -54,10 +55,11 @@ Motor: **SQLite** (un solo archivo, `instance/biblioteca.sqlite3`). El esquema s
 | cd_entregado | INTEGER | NOT NULL, 0/1 |
 | autoriza_publicacion | INTEGER | NOT NULL, 0/1 |
 | id_area | INTEGER | **FK** → area_tematica |
-| id_tutor | INTEGER | **FK** → tutor |
+| id_tutor | INTEGER | **FK** → tutor (guía) |
+| id_tutor_metodologico | INTEGER | **FK** → tutor (metodológico) |
 | activo | INTEGER | NOT NULL, 0/1 — baja lógica (RF04) |
 
-Índices: `ux_trabajo_titulo_gestion` (**UNIQUE** sobre `lower(titulo), gestion`, evita duplicados – RNF05), `ix_trabajo_area`, `ix_trabajo_gestion`.
+Índices: `ux_trabajo_titulo_gestion` (**UNIQUE** sobre `lower(titulo), gestion`, evita duplicados – RNF05), `ix_trabajo_area`, `ix_trabajo_gestion`, `ix_trabajo_tutor`, `ix_trabajo_tutor_metodologico`.
 
 ### trabajo_autor
 | id_trabajo **PK, FK** → trabajo_grado (CASCADE) | id_autor **PK, FK** → autor (CASCADE) |

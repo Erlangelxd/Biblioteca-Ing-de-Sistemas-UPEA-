@@ -41,9 +41,17 @@ class TrabajoGrado(db.Model):
     id_tutor: Mapped[int | None] = mapped_column(
         ForeignKey("tutor.id_tutor", ondelete="SET NULL"), nullable=True
     )
+    id_tutor_metodologico: Mapped[int | None] = mapped_column(
+        ForeignKey("tutor.id_tutor", ondelete="SET NULL"), nullable=True
+    )
 
     area: Mapped["AreaTematica | None"] = relationship(back_populates="trabajos")
-    tutor: Mapped["Tutor | None"] = relationship(back_populates="trabajos")
+    tutor: Mapped["Tutor | None"] = relationship(
+        back_populates="trabajos", foreign_keys=[id_tutor]
+    )
+    tutor_metodologico: Mapped["Tutor | None"] = relationship(
+        back_populates="trabajos_metodologicos", foreign_keys=[id_tutor_metodologico]
+    )
     autores: Mapped[list["Autor"]] = relationship(
         secondary=trabajo_autor, back_populates="trabajos", order_by="Autor.nombre"
     )
@@ -101,4 +109,6 @@ class Ejemplar(db.Model):
 Index("ux_trabajo_titulo_gestion", func.lower(TrabajoGrado.titulo), TrabajoGrado.gestion, unique=True)
 Index("ix_trabajo_area", TrabajoGrado.id_area)
 Index("ix_trabajo_gestion", TrabajoGrado.gestion)
+Index("ix_trabajo_tutor", TrabajoGrado.id_tutor)
+Index("ix_trabajo_tutor_metodologico", TrabajoGrado.id_tutor_metodologico)
 Index("ix_ejemplar_trabajo", Ejemplar.id_trabajo)
