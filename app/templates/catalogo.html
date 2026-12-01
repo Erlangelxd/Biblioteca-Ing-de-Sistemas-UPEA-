@@ -33,7 +33,7 @@
           </select>
         </div>
         <div class="col-6 col-sm-3 col-lg-3">
-          <label class="form-label" for="area">Área temática</label>
+          <label class="form-label" for="area">Linea de investigación</label>
           <select class="form-select" name="area" id="area">
             <option value="">Todas</option>
             {% for a in areas %}<option value="{{ a.id_area }}" {{ 'selected' if g.get('area') == a.id_area|string }}>{{ a.nombre }}</option>{% endfor %}

@@ -39,7 +39,7 @@
       <div class="row g-3">
         <div class="col-12 col-md-6">
           <div class="mb-3">
-            <label class="form-label" for="id_area">Área temática</label>
+            <label class="form-label" for="id_area">Linea de investigación</label>
             <select class="form-select" name="id_area" id="id_area">
               <option value="">— Seleccione —</option>
               {% for a in areas %}<option value="{{ a.id_area }}" {{ 'selected' if f.get('id_area')|string == a.id_area|string }}>{{ a.nombre }}</option>{% endfor %}
