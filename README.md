@@ -2,7 +2,7 @@
 
 **Biblioteca de Ingeniería de Sistemas — UPEA** · Ingeniería de Sistemas I (SIS-745) · Grupo 8
 
-Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquitectura **monolítica modular** con **SQLAlchemy** como ORM, **blueprints** por proceso y patrones creacionales (**Factory Method** y **Builder**). Base de datos **SQLite**. Permite registrar trabajos de grado y sus ejemplares, gestionar solicitantes, controlar préstamos internos y externos, y generar reportes de uso de la biblioteca.
+Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquitectura **monolítica modular** con **SQLAlchemy** como ORM, **blueprints** por proceso y patrones creacionales (**Factory Method** y **Builder**). Base de datos **SQLite** y PDFs almacenados en disco. Permite registrar trabajos de grado y sus ejemplares, adjuntar y previsualizar su documento PDF, gestionar solicitantes, controlar préstamos internos y externos, y generar reportes de uso de la biblioteca.
 
 ---
 
@@ -20,7 +20,7 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 10. [Esquema de la base de datos](#10-esquema-de-la-base-de-datos)
 11. [Estructura del proyecto](#11-estructura-del-proyecto)
 12. [Pruebas](#12-pruebas)
-13. [Respaldo de la base de datos](#13-respaldo-de-la-base-de-datos)
+13. [Respaldo de la base de datos y documentos](#13-respaldo-de-la-base-de-datos-y-documentos)
 14. [Publicación en internet](#14-publicación-en-internet)
 15. [Advertencias y limitaciones](#15-advertencias-y-limitaciones)
 16. [Documentación adicional](#16-documentación-adicional)
@@ -51,6 +51,7 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 | Lenguaje | Python 3.10 o superior |
 | Framework | Flask `>=3.0,<4` |
 | Base de datos | SQLite (archivo `instance/biblioteca.sqlite3`) |
+| Documentos PDF | Archivos en `instance/documentos/` y metadatos en SQLite |
 | ORM | Flask-SQLAlchemy `>=3.1,<4` sobre SQLAlchemy `>=2.0,<3` |
 | Arquitectura | Monolito modular: fábrica de aplicación, blueprints, servicios y modelos |
 | Frontend | Plantillas Jinja2, Bootstrap 5.3.3 local y CSS institucional (`app/static/estilos.css`) |
@@ -173,11 +174,11 @@ Todas las rutas que modifican datos son **POST** y llevan token **CSRF**. Roles:
 
 | RF | Funcionalidad | Ruta | Rol |
 |---|---|---|---|
-| RF03 | Registrar material con autores, tutor guía, tutor metodológico, área y ejemplares | `/trabajos/nuevo` | A |
-| RF04 | Modificar y dar de baja un material (baja lógica, prohibida con préstamos vigentes) | `/trabajos/<id>/editar`, `/trabajos/<id>/baja` | A |
+| RF03 | Registrar material con autores, tutor guía, tutor metodológico, área, ejemplares y un **PDF opcional** | `/trabajos/nuevo` | A |
+| RF04 | Modificar y dar de baja un material; el PDF puede reemplazarse desde la edición (baja lógica, prohibida con préstamos vigentes) | `/trabajos/<id>/editar`, `/trabajos/<id>/baja` | A |
 | RF05 | Agregar ejemplares a un material existente | `/trabajos/<id>/ejemplar` | A |
 | RF06 | Buscar y filtrar por título, autor, tutor, área, gestión y modalidad, ignorando tildes y mayúsculas | `/trabajos/` | A, C |
-| RF07 | Ver ficha del material y estado de disponibilidad de sus ejemplares | `/trabajos/<id>` | A, C |
+| RF07 | Ver ficha, estado de disponibilidad y **previsualizar el PDF** del material | `/trabajos/<id>`, `/trabajos/<id>/pdf` | A, C |
 
 ### 7.3 Solicitantes y préstamos
 
@@ -210,6 +211,7 @@ Todos los reportes se sirven en `/reportes/<clave>`, permiten **imprimir / guard
 |---|---|---|
 | Comprobante imprimible de préstamo | `/prestamos/<id>/comprobante` | A |
 | Catálogo público sin datos personales | `/catalogo` | P |
+| Vista previa pública del PDF (solo material activo y con publicación autorizada) | `/catalogo/<id>/pdf` | P |
 | Cambio de contraseña propia | `/clave` | A, C |
 | Índice de reportes | `/reportes/` | A, C |
 | Comandos CLI `init-db`, `migrar-db`, `crear-usuario`, `seed-demo`, `seed-libros`, `backup` | — | Consola |
@@ -229,8 +231,9 @@ Todos los reportes se sirven en `/reportes/<clave>`, permiten **imprimir / guard
 | **Sin duplicados** | Índice único `lower(titulo) + gestion` y un solo préstamo vigente por ejemplar (índice parcial único). |
 | **Cabeceras de seguridad** | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`. |
 | **Privacidad** | El catálogo público no expone datos personales de solicitantes. |
+| **Archivos PDF** | Validación por extensión `.pdf`, firma `%PDF-` y tamaño máximo (25 MiB por defecto); nombre físico UUID; ruta confinada a `DOCUMENTOS_DIR`; servido en línea con `send_file`. |
 | **Configuración** | Variables de entorno; `SECRET_KEY` fuera del código. |
-| **Respaldo** | Comando `backup` con la API de respaldo de SQLite (copia consistente en caliente). |
+| **Respaldo** | Comando `backup` con la API de respaldo de SQLite (copia consistente en caliente) y copia de `DOCUMENTOS_DIR` cuando contiene archivos. |
 | **Usabilidad** | Interfaz en español, responsiva (móvil, tablet y escritorio), paginación de 15 filas y mensajes de error claros. |
 | **Errores** | Páginas 400, 404 y 500 controladas con plantilla propia. |
 
@@ -244,6 +247,15 @@ Todos los reportes se sirven en `/reportes/<clave>`, permiten **imprimir / guard
 - La baja es **lógica**: `trabajo_grado.activo = 0` y sus ejemplares pasan a `baja`; no se permite si hay préstamos vigentes.
 - El registro inicial crea entre **1 y 20 ejemplares** con código automático `TG-<id>-<n>`.
 - Solo los trabajos activos con `autoriza_publicacion = 1` aparecen en el catálogo público.
+
+### Documentos PDF
+- Cada material puede tener **un PDF principal**, opcional, de hasta **25 MiB** (configurable con `MAX_PDF_BYTES`).
+- Se valida la extensión `.pdf`, la firma `%PDF-` y el tamaño real durante la copia; un archivo inválido no registra el material.
+- El archivo se guarda en `DOCUMENTOS_DIR` con un nombre **UUID**; el nombre original solo se conserva como metadato para mostrarlo.
+- Al reemplazar el PDF desde la edición, el nuevo se guarda primero y el anterior se elimina **después** de confirmar la transacción.
+- La vista interna `/trabajos/<id>/pdf` exige sesión y material activo.
+- La vista pública `/catalogo/<id>/pdf` exige catálogo habilitado, material activo y `autoriza_publicacion = 1`.
+- Los PDFs se sirven en línea (`Content-Disposition: inline`) para previsualizarlos en el navegador; no se expone la ruta física.
 
 ### Préstamos
 - Solo se presta un ejemplar en estado `disponible` y perteneciente a un trabajo activo.
@@ -412,7 +424,7 @@ El PDF se guarda como archivo en `DOCUMENTOS_DIR` (por defecto `instance/documen
 ### 10.4 Normalización
 
 El modelo está en **3FN**:
-- **1FN**: los atributos repetibles (autores, ejemplares) se separaron en tablas propias.
+- **1FN**: los atributos repetibles (autores, ejemplares y documentos) se separaron en tablas propias.
 - **2FN**: ningún atributo depende de parte de una clave compuesta (la única clave compuesta es `trabajo_autor`).
 - **3FN**: área, tutor y solicitante son tablas independientes, sin dependencias transitivas.
 
@@ -463,7 +475,7 @@ biblioteca_flask/
 │       ├── vendor/bootstrap/    # Bootstrap 5.3.3 local (CSS y JS)
 │       └── institucion_logo-*.png
 ├── docs/                        # documentación del Capítulo III y diagramas
-├── instance/                    # base de datos, clave secreta y respaldos (no versionar)
+├── instance/                    # base de datos, PDFs, clave secreta y respaldos (no versionar)
 ├── tests/test_app.py            # 34 pruebas automáticas
 ├── run.py                       # servidor de desarrollo
 ├── wsgi.py                      # punto de entrada para producción
@@ -490,13 +502,13 @@ La arquitectura completa (capas, Factory Method, Builder y flujo de una petició
 python -m unittest discover -s tests -v
 ```
 
-Cubren, entre otros: login correcto/incorrecto, bloqueo por intentos, CSRF, hash de contraseñas, redirección abierta, permisos de consulta, alta/baja de usuarios, registro con ejemplares sin duplicados, búsqueda sin tildes, baja con préstamo vigente, flujo completo de préstamo y devolución, límite de externos, renovación única, préstamo vencido, doble préstamo vigente en base, los nueve reportes, catálogo público sin datos personales y cabeceras de seguridad.
+Cubren, entre otros: login correcto/incorrecto, bloqueo por intentos, CSRF, hash de contraseñas, redirección abierta, permisos de consulta, alta/baja de usuarios, registro con ejemplares sin duplicados, búsqueda sin tildes, baja con préstamo vigente, flujo completo de préstamo y devolución, límite de externos, renovación única, préstamo vencido, doble préstamo vigente en base, carga y reemplazo de PDFs, validación de archivos inválidos, vista previa interna y pública, los nueve reportes, catálogo público sin datos personales y cabeceras de seguridad.
 
 Las 34 pruebas usan la fábrica con `create_app("testing", {...})`, crean el esquema con `db.create_all()` y preparan los datos con los modelos ORM. Incluyen carga, reemplazo, validación y control de acceso para PDFs.
 
 ---
 
-## 13. Respaldo de la base de datos
+## 13. Respaldo de la base de datos y documentos
 
 ```bash
 flask --app wsgi backup
@@ -515,7 +527,7 @@ Ejemplo con **PythonAnywhere**:
 1. Subir la carpeta (o clonar el repositorio) y crear un entorno virtual con `pip install -r requirements.txt`.
 2. Pestaña **Web → Add a new web app → Manual configuration** (Flask / Python 3.10+).
 3. En el archivo WSGI: `from wsgi import application` (con la ruta del proyecto en `sys.path`).
-4. Definir variables de entorno: `SECRET_KEY` propia y `COOKIE_SEGURA=1`.
+4. Definir variables de entorno: `SECRET_KEY` propia y `COOKIE_SEGURA=1`. Si se usará carga de PDFs, definir `DOCUMENTOS_DIR` a una carpeta **persistente y escribible** y respaldarla junto con la base.
 5. En la consola: `flask --app wsgi init-db` y `flask --app wsgi crear-usuario ...`. **No ejecutar `seed-demo`.**
 6. Activar *Force HTTPS* y pulsar **Reload**.
 
@@ -530,7 +542,8 @@ También funciona con cualquier servidor WSGI (gunicorn, waitress, etc.) apuntan
 - **Actualización**: si la base se creó antes de existir la modalidad «Libro» o el tutor metodológico, ejecutar `flask --app wsgi migrar-db` una vez. El comando también crea `documento` sin reconstruir `trabajo_grado`.
 - **En internet**: usar HTTPS, `COOKIE_SEGURA=1`, `SECRET_KEY` propia y `FLASK_DEBUG` apagado.
 - **SQLite** es suficiente para el volumen de una biblioteca de carrera; para varios cientos de usuarios simultáneos convendría PostgreSQL o MySQL.
-- **Respaldos**: la base es un solo archivo; programar copias periódicas.
+- **PDFs**: se guardan fuera de la base, en `DOCUMENTOS_DIR`. Si se mueve el proyecto o se cambia esa ruta, hay que migrar los archivos y conservar los nombres UUID; si falta un archivo, la vista previa responde 404, pero el registro del material se conserva.
+- **Respaldos**: programar copias periódicas de la base **y** de la carpeta de documentos. El comando `backup` copia ambos cuando los PDFs existen.
 
 ---
 
