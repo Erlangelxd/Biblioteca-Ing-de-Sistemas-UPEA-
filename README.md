@@ -37,7 +37,7 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 - Gestión de solicitantes (estudiantes y docentes) por CI o matrícula.
 - Préstamos **internos** (consulta en sala) y **externos** (a domicilio), con devoluciones, renovaciones y alertas de retraso.
 - Expedición de **comprobante imprimible** de préstamo.
-- Nueve reportes con impresión/PDF y **exportación a CSV**.
+- Diez reportes con impresión/PDF y **exportación a CSV**, incluido el inventario de material registrado por modalidad.
 - Carga de un PDF principal por material, con vista previa interna y pública desde la búsqueda cuando el material está activo y autoriza publicación.
 - Catálogo público de solo lectura, sin datos personales y limitado a los trabajos que autorizan publicación.
 - Autenticación por sesión, roles, bloqueo por intentos fallidos y protección CSRF.
@@ -55,7 +55,7 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 | ORM | Flask-SQLAlchemy `>=3.1,<4` sobre SQLAlchemy `>=2.0,<3` |
 | Arquitectura | Monolito modular: fábrica de aplicación, blueprints, servicios y modelos |
 | Frontend | Plantillas Jinja2, Bootstrap 5.3.3 local y CSS institucional (`app/static/estilos.css`) |
-| Pruebas | `unittest` (34 pruebas) |
+| Pruebas | `unittest` (36 pruebas) |
 
 Dependencias: `Flask`, `Flask-SQLAlchemy` y `SQLAlchemy` (ver [`requirements.txt`](requirements.txt)).
 
@@ -65,6 +65,7 @@ Dependencias: `Flask`, `Flask-SQLAlchemy` y `SQLAlchemy` (ver [`requirements.txt
 - La identidad visual usa los colores institucionales: azul `#005187`, rojo `#a40027`, blanco y negro.
 - El logotipo tiene letras blancas y se muestra siempre sobre fondo azul `#005187`.
 - El diseño es responsivo: barra de navegación colapsable y tablas que se convierten en tarjetas legibles en móvil.
+- El **Inicio** presenta el logotipo de la carrera junto a la **Misión** y **Visión** institucionales, además de los indicadores y accesos rápidos.
 - Los iconos son un sprite SVG local (`app/templates/_iconos.html`); no se agregaron dependencias de iconos.
 
 ---
@@ -204,6 +205,7 @@ Todos los reportes se sirven en `/reportes/<clave>`, permiten **imprimir / guard
 | RF18 | Nuevas adquisiciones | `/reportes/nuevas-adquisiciones` | A, C |
 | RF19 | Comparativo anual | `/reportes/comparativo-anual` | A, C |
 | RF20 | Imprimir reportes (PDF) y exportar a CSV | `/reportes/<clave>` y `?formato=csv` | A, C |
+| RF21 | Reporte de todo el material registrado (tesis, proyectos, trabajos dirigidos y libros), con filtro por modalidad | `/reportes/material-registrado` | A, C |
 
 ### 7.5 Funciones adicionales
 
@@ -461,7 +463,7 @@ biblioteca_flask/
 │   │   ├── documentos.py         # validación y almacenamiento seguro de PDF
 │   │   ├── solicitantes.py
 │   │   ├── prestamos.py
-│   │   └── reportes.py          # RF11–RF19
+│   │   └── reportes.py          # RF11–RF21
 │   ├── blueprints/              # rutas por proceso
 │   │   ├── main/
 │   │   ├── auth/
@@ -476,7 +478,7 @@ biblioteca_flask/
 │       └── institucion_logo-*.png
 ├── docs/                        # documentación del Capítulo III y diagramas
 ├── instance/                    # base de datos, PDFs, clave secreta y respaldos (no versionar)
-├── tests/test_app.py            # 34 pruebas automáticas
+├── tests/test_app.py            # 36 pruebas automáticas
 ├── run.py                       # servidor de desarrollo
 ├── wsgi.py                      # punto de entrada para producción
 ├── requirements.txt
@@ -502,9 +504,9 @@ La arquitectura completa (capas, Factory Method, Builder y flujo de una petició
 python -m unittest discover -s tests -v
 ```
 
-Cubren, entre otros: login correcto/incorrecto, bloqueo por intentos, CSRF, hash de contraseñas, redirección abierta, permisos de consulta, alta/baja de usuarios, registro con ejemplares sin duplicados, búsqueda sin tildes, baja con préstamo vigente, flujo completo de préstamo y devolución, límite de externos, renovación única, préstamo vencido, doble préstamo vigente en base, carga y reemplazo de PDFs, validación de archivos inválidos, vista previa interna y pública, los nueve reportes, catálogo público sin datos personales y cabeceras de seguridad.
+Cubren, entre otros: login correcto/incorrecto, bloqueo por intentos, CSRF, hash de contraseñas, redirección abierta, permisos de consulta, alta/baja de usuarios, registro con ejemplares sin duplicados, búsqueda sin tildes, baja con préstamo vigente, flujo completo de préstamo y devolución, límite de externos, renovación única, préstamo vencido, doble préstamo vigente en base, carga y reemplazo de PDFs, validación de archivos inválidos, vista previa interna y pública, los diez reportes (incluido el inventario por modalidad), catálogo público sin datos personales y cabeceras de seguridad.
 
-Las 34 pruebas usan la fábrica con `create_app("testing", {...})`, crean el esquema con `db.create_all()` y preparan los datos con los modelos ORM. Incluyen carga, reemplazo, validación y control de acceso para PDFs.
+Las 36 pruebas usan la fábrica con `create_app("testing", {...})`, crean el esquema con `db.create_all()` y preparan los datos con los modelos ORM. Incluyen carga, reemplazo, validación y control de acceso para PDFs, y verifican que el Inicio muestre la Misión y Visión institucionales.
 
 ---
 
@@ -554,7 +556,7 @@ También funciona con cualquier servidor WSGI (gunicorn, waitress, etc.) apuntan
 | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Monolito modular, capas, Factory Method y Builder |
 | [`docs/01_esquema_base_datos.md`](docs/01_esquema_base_datos.md) | Tablas, claves, restricciones, índices y diagrama E-R |
 | [`docs/02_entidades.md`](docs/02_entidades.md) | Entidades, relaciones y reglas de negocio |
-| [`docs/03_funcionalidades.md`](docs/03_funcionalidades.md) | RF01–RF20 y RNF con su ruta, módulo y prueba |
+| [`docs/03_funcionalidades.md`](docs/03_funcionalidades.md) | RF01–RF21 y RNF con su ruta, módulo y prueba |
 | [`docs/04_casos_de_uso.md`](docs/04_casos_de_uso.md) | Actores, diagrama y fichas CU01–CU15 |
 | [`docs/05_observaciones.md`](docs/05_observaciones.md) | Diferencias con el documento, reglas por confirmar y advertencias |
 

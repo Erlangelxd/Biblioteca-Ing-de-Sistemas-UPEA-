@@ -1,4 +1,4 @@
-"""Servicios de reportes (RF11–RF19). Cada reporte devuelve un diccionario."""
+"""Servicios de reportes (RF11–RF21). Cada reporte devuelve un diccionario."""
 from datetime import date, timedelta
 
 from sqlalchemy import case, desc, func, select
@@ -257,6 +257,74 @@ def nuevas_adquisiciones(args):
     }
 
 
+def material_registrado(args):
+    """Lista todas las tesis, proyectos, trabajos dirigidos y libros registrados."""
+    modalidad = (args.get("modalidad") or "").strip()
+    if modalidad not in MODALIDADES:
+        modalidad = ""
+
+    consulta = (
+        select(TrabajoGrado)
+        .options(
+            joinedload(TrabajoGrado.area),
+            joinedload(TrabajoGrado.tutor),
+            selectinload(TrabajoGrado.autores),
+            selectinload(TrabajoGrado.ejemplares),
+            selectinload(TrabajoGrado.documentos),
+        )
+        .order_by(desc(TrabajoGrado.gestion), TrabajoGrado.titulo)
+    )
+    if modalidad:
+        consulta = consulta.where(TrabajoGrado.modalidad == modalidad)
+
+    trabajos = db.session.scalars(consulta).all()
+    conteos = dict(
+        db.session.execute(
+            select(TrabajoGrado.modalidad, func.count()).group_by(TrabajoGrado.modalidad)
+        ).all()
+    )
+    resumen = " · ".join(
+        f"{MODALIDADES[clave]}: {conteos.get(clave, 0)}" for clave in MODALIDADES
+    )
+    filas = [
+        [
+            i,
+            t.titulo,
+            t.autores_texto,
+            t.tutor.nombre if t.tutor else "—",
+            t.gestion,
+            MODALIDADES.get(t.modalidad, t.modalidad),
+            t.area.nombre if t.area else "—",
+            len(t.ejemplares),
+            "Activo" if t.activo else "De baja",
+            "Sí" if t.documento_principal else "No",
+        ]
+        for i, t in enumerate(trabajos, 1)
+    ]
+    return {
+        "titulo": "Reporte de material bibliográfico registrado",
+        "columnas": [
+            "N.º",
+            "Título",
+            "Autor(es)",
+            "Tutor",
+            "Gestión",
+            "Modalidad",
+            "Área",
+            "Ejemplares",
+            "Estado",
+            "PDF",
+        ],
+        "filas": filas,
+        "total": (
+            f"Materiales listados: {len(filas)} · Registro total: "
+            f"{sum(conteos.values())} — {resumen}"
+        ),
+        "filtro_modalidad": True,
+        "modalidad": modalidad,
+    }
+
+
 def comparativo_anual(args):
     def por_anio(columna, filtro=None):
         consulta = select(func.substr(columna, 1, 4), func.count())
@@ -291,4 +359,5 @@ REPORTES = {
     "alertas-retraso": ("Alertas de retraso", "RF17", alertas_retraso),
     "nuevas-adquisiciones": ("Nuevas adquisiciones", "RF18", nuevas_adquisiciones),
     "comparativo-anual": ("Comparativo anual", "RF19", comparativo_anual),
+    "material-registrado": ("Material bibliográfico registrado", "RF21", material_registrado),
 }

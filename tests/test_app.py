@@ -112,6 +112,15 @@ class AccesoTests(Base):
         self.assertEqual(self.login().status_code, 302)
         self.assertEqual(self.c.get("/").status_code, 200)
 
+    def test_inicio_muestra_mision_y_vision(self):
+        self.login()
+        r = self.c.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Misión".encode(), r.data)
+        self.assertIn("Visión".encode(), r.data)
+        self.assertIn(b"Formar profesionales", r.data)
+        self.assertIn("Tecnología informática".lower().encode(), r.data.lower())
+
     def test_csrf_obligatorio(self):
         r = self.c.post("/login", data={"username": "bibliotecaria", "password": CLAVE})
         self.assertEqual(r.status_code, 400)
@@ -428,6 +437,38 @@ class ReportesYCatalogoTests(Base):
             self.assertEqual(r.status_code, 200, clave)
             self.assertIn("text/csv", r.headers["Content-Type"])
         self.assertEqual(self.c.get("/reportes/no-existe").status_code, 404)
+
+    def test_reporte_material_registrado_incluye_todas_las_modalidades(self):
+        with self.app.app_context():
+            for i, modalidad in enumerate(("proyecto", "dirigido", "libro"), start=1):
+                db.session.add(
+                    TrabajoGrado(
+                        titulo=f"Material {modalidad}",
+                        gestion=2030 + i,
+                        modalidad=modalidad,
+                        fecha_recepcion=date.today().isoformat(),
+                        activo=True,
+                    )
+                )
+            db.session.commit()
+
+        self.login()
+        r = self.c.get("/reportes/material-registrado")
+        self.assertEqual(r.status_code, 200)
+        for texto in (
+            b"Trabajo de prueba",
+            b"Material proyecto",
+            b"Material dirigido",
+            b"Material libro",
+        ):
+            self.assertIn(texto, r.data)
+        self.assertIn("Tesis: 1".encode(), r.data)
+        self.assertIn("Libro: 1".encode(), r.data)
+
+        filtrado = self.c.get("/reportes/material-registrado?modalidad=libro")
+        self.assertIn(b"Material libro", filtrado.data)
+        self.assertNotIn(b"Trabajo de prueba", filtrado.data)
+        self.assertEqual(filtrado.status_code, 200)
 
     def test_catalogo_publico_sin_datos_personales(self):
         with self.app.app_context():

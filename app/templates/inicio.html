@@ -1,10 +1,37 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icono with context %}
 {% block contenido %}
-<div class="page-header">
-  <div>
-    <h1>Inicio</h1>
-    <p class="page-subtitle">Resumen general de la biblioteca</p>
+<div class="card home-hero mb-4">
+  <div class="card-body p-4 p-lg-5">
+    <div class="row g-4 align-items-center">
+      <div class="col-12 col-lg-3 text-center">
+        <div class="home-logo-wrap">
+          <img class="home-logo" src="{{ url_for('static', filename='institucion_logo-1782624629016-599128352.png') }}" alt="Escudo de Ingeniería de Sistemas — UPEA">
+        </div>
+        <div class="home-logo-title">Ingeniería de Sistemas</div>
+        <div class="home-logo-subtitle">Universidad Pública de El Alto</div>
+      </div>
+      <div class="col-12 col-lg-9">
+        <div class="home-eyebrow">Biblioteca especializada</div>
+        <h1 class="home-title">Biblioteca de Ingeniería de Sistemas</h1>
+        <p class="home-lede">Registro y control de tesis, proyectos de grado, trabajos dirigidos, libros y préstamos.</p>
+
+        <div class="row g-3 mt-1">
+          <div class="col-12 col-xl-7">
+            <section class="home-block h-100">
+              <h2 class="home-block-title">Misión</h2>
+              <p>Formar profesionales íntegros y emprendedores altamente competitivos de excelente nivel académico en pre-grado y post-grado, con amplio conocimiento científico y tecnológico, capaces de resolver problemas con soluciones ingenieriles en todas las áreas, a través de un trabajo interdisciplinario en el ámbito de sus competencias, mediante programas académicos actualizados, proyectos de investigación e interacción social con identidad pluricultural, para responder a las necesidades actuales y futuras de nuestra sociedad en el área productiva e industrial, coadyuvando al desarrollo local, regional, nacional e internacional.</p>
+            </section>
+          </div>
+          <div class="col-12 col-xl-5">
+            <section class="home-block h-100">
+              <h2 class="home-block-title">Visión</h2>
+              <p>Lograr una carrera con excelencia académica, a través de la investigación e innovación en el campo de la tecnología informática y gestión producción, con amplios conocimientos en el área.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 

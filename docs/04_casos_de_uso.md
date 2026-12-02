@@ -24,7 +24,7 @@ Todos los casos de uso, excepto **CU07**, requieren haber realizado **CU01 Inici
 | CU09 | Registrar devolución | Encargada | RF10 |
 | CU10 | Renovar préstamo | Encargada | RF10 |
 | CU11 | Controlar retrasos | Encargada, Consulta | RF17 |
-| CU12 | Generar reportes | Encargada, Consulta | RF11–RF19 |
+| CU12 | Generar reportes | Encargada, Consulta | RF11–RF21 |
 | CU13 | Imprimir o exportar un reporte | Encargada, Consulta | RF20 |
 | CU14 | Cambiar contraseña | Encargada, Consulta | RF01 |
 | CU15 | Respaldar la base de datos | Encargada | RNF |
@@ -53,7 +53,7 @@ Todos los casos de uso, excepto **CU07**, requieren haber realizado **CU01 Inici
 
 **CU11 Controlar retrasos.** *Flujo:* el sistema destaca en Inicio y en el reporte de alertas los préstamos vigentes con fecha prevista vencida y los días de retraso.
 
-**CU12 Generar reportes.** *Flujo:* elige uno de los 9 reportes, define filtros o fechas → el sistema los muestra con totales y gráfico de barras cuando aplica.
+**CU12 Generar reportes.** *Flujo:* elige uno de los 10 reportes, define filtros o fechas → el sistema los muestra con totales y gráfico de barras cuando aplica. El reporte de material registrado permite filtrar por modalidad (tesis, proyecto de grado, trabajo dirigido o libro).
 
 **CU13 Imprimir o exportar un reporte** (extiende CU12). *Flujo:* pulsa «Imprimir / guardar en PDF» (estilo de impresión limpio) o exporta a CSV.
 

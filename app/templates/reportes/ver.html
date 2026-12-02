@@ -33,6 +33,32 @@
 </div>
 {% endif %}
 
+{% if filtro_modalidad %}
+<div class="card filter-card mb-4 noprint">
+  <div class="card-body">
+    <form method="get">
+      <div class="row g-3 align-items-end">
+        <div class="col-12 col-md-6">
+          <label class="form-label" for="modalidad">Modalidad</label>
+          <select class="form-select" name="modalidad" id="modalidad">
+            <option value="">Todas las modalidades</option>
+            {% for clave_modalidad, nombre_modalidad in MODALIDADES.items() %}
+            <option value="{{ clave_modalidad }}" {{ 'selected' if modalidad == clave_modalidad }}>{{ nombre_modalidad }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <button class="btn btn-primary w-100" type="submit">{{ icono('buscar') }} Filtrar</button>
+        </div>
+        <div class="col-12 col-md-3">
+          <a class="btn btn-outline-secondary w-100" href="{{ url_for('reportes.ver', clave=clave) }}">Limpiar</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
 {% if filtro_q %}
 <div class="card filter-card mb-4 noprint">
   <div class="card-body">

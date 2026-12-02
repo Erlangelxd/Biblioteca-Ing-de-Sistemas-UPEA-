@@ -26,6 +26,7 @@ Correspondencia entre los requisitos del Capítulo III, la ruta, el módulo y la
 | RF18 | Reporte: nuevas adquisiciones | `/reportes/nuevas-adquisiciones` | `blueprints/reportes/`, `services/reportes.py` | A, C | test_todos_los_reportes_cargan |
 | RF19 | Reporte: comparativo anual | `/reportes/comparativo-anual` | `blueprints/reportes/`, `services/reportes.py` | A, C | ídem |
 | RF20 | Imprimir reportes (botón Imprimir / guardar en PDF) y exportar a CSV | `/reportes/<clave>` (botón Imprimir) y `?formato=csv` | `blueprints/reportes/` | A, C | test_todos_los_reportes_cargan |
+| RF21 | Reporte de todo el material registrado (tesis, proyectos, trabajos dirigidos y libros), con filtro por modalidad | `/reportes/material-registrado` | `blueprints/reportes/`, `services/reportes.py` | A, C | test_reporte_material_registrado_incluye_todas_las_modalidades |
 
 ## 3.2 Requisitos no funcionales
 

@@ -292,6 +292,102 @@ h1 {
   gap: .5rem;
 }
 
+/* ------------------------------------------------------------ Inicio */
+.home-hero {
+  border-top: 4px solid var(--upea-azul);
+  background:
+    radial-gradient(circle at 92% 8%, rgba(var(--upea-azul-rgb), .09), transparent 32%),
+    linear-gradient(135deg, #fff 0%, #fbfdff 55%, var(--upea-azul-claro) 100%);
+}
+
+.home-logo-wrap {
+  width: 132px;
+  height: 132px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: #fff;
+  padding: .35rem;
+  box-shadow:
+    0 0 0 3px rgba(var(--upea-azul-rgb), .12),
+    0 12px 28px rgba(var(--upea-azul-rgb), .18);
+}
+
+.home-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.home-logo-title {
+  margin-top: .85rem;
+  color: var(--upea-azul);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.home-logo-subtitle {
+  color: var(--upea-gris);
+  font-size: .75rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.home-eyebrow {
+  display: inline-block;
+  margin-bottom: .35rem;
+  padding: .2rem .6rem;
+  border-radius: 50rem;
+  background: rgba(var(--upea-azul-rgb), .1);
+  color: var(--upea-azul);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.home-title {
+  margin: 0;
+  font-size: clamp(1.55rem, 2.8vw, 2.2rem);
+}
+
+.home-lede {
+  margin: .4rem 0 0;
+  color: var(--upea-gris);
+  font-size: .92rem;
+}
+
+.home-block {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--upea-borde);
+  border-left: 4px solid var(--upea-azul);
+  border-radius: .75rem;
+  background: rgba(255, 255, 255, .78);
+}
+
+.home-block-title {
+  margin: 0 0 .4rem;
+  color: var(--upea-azul);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.home-block p {
+  margin: 0;
+  color: #3e4a53;
+  font-size: .86rem;
+  line-height: 1.6;
+  text-align: justify;
+}
+
+@media (max-width: 575.98px) {
+  .home-logo-wrap { width: 108px; height: 108px; }
+  .home-block p { text-align: left; }
+}
+
 .card {
   background-color: #fff;
   border: 1px solid var(--upea-borde);
