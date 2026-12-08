@@ -1,0 +1,42 @@
+# Despliegue en Render mediante Blueprint (Infrastructure as Code).
+#
+# Requiere un plan pago: los discos persistentes no están disponibles en el
+# plan Free. El disco conserva la base SQLite y los PDFs entre despliegues.
+#
+# Pasos: subir el repositorio a GitHub y, en Render, elegir
+# "New > Blueprint" apuntando a este repositorio.
+services:
+  - type: web
+    name: biblioteca-ingenieria-sistemas
+    runtime: python
+    plan: 0.5c-512mb
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    # init-db es idempotente: crea las tablas solo si no existen.
+    startCommand: flask --app wsgi init-db && gunicorn wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile -
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SEGURA
+        value: "1"
+      - key: CATALOGO_PUBLICO
+        value: "1"
+      - key: BIBLIOTECA_DB
+        value: /var/data/biblioteca.sqlite3
+      - key: DOCUMENTOS_DIR
+        value: /var/data/documentos
+      - key: DIAS_PRESTAMO_EXTERNO
+        value: "7"
+      - key: MAX_PRESTAMOS_EXTERNOS
+        value: "2"
+      - key: MAX_RENOVACIONES
+        value: "1"
+    disk:
+      name: biblioteca-data
+      mountPath: /var/data
+      sizeGB: 1

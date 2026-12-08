@@ -2,7 +2,7 @@
 from datetime import date
 
 from flask import Blueprint, abort, current_app, render_template, request, send_file
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from ...extensions import db
 from ...models import AreaTematica, Prestamo, TrabajoGrado
@@ -12,6 +12,17 @@ from ...services.trabajos import consultar_trabajos
 from ...utilidades import enlaces_pagina, fila_trabajo, paginar
 
 bp = Blueprint("main", __name__)
+
+
+@bp.route("/health")
+def health():
+    """Comprobación de estado para Render y monitores externos."""
+    try:
+        db.session.execute(text("SELECT 1"))
+    except Exception:
+        current_app.logger.exception("Health check: base de datos no disponible")
+        return {"status": "error", "database": "no disponible"}, 503
+    return {"status": "ok", "database": "ok"}
 
 
 @bp.route("/")

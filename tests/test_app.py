@@ -121,6 +121,11 @@ class AccesoTests(Base):
         self.assertIn(b"Formar profesionales", r.data)
         self.assertIn("Tecnología informática".lower().encode(), r.data.lower())
 
+    def test_health_responde_sin_login(self):
+        r = self.c.get("/health")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json(), {"status": "ok", "database": "ok"})
+
     def test_csrf_obligatorio(self):
         r = self.c.post("/login", data={"username": "bibliotecaria", "password": CLAVE})
         self.assertEqual(r.status_code, 400)

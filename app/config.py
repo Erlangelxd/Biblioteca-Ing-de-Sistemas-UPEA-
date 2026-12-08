@@ -35,7 +35,7 @@ class Config:
     SQLALCHEMY_DATABASE_URI = _uri_base_datos()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = (
-        {"connect_args": {"check_same_thread": False}}
+        {"connect_args": {"check_same_thread": False, "timeout": 30}}
         if SQLALCHEMY_DATABASE_URI.startswith("sqlite")
         else {}
     )

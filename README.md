@@ -53,11 +53,13 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 | Base de datos | SQLite (archivo `instance/biblioteca.sqlite3`) |
 | Documentos PDF | Archivos en `instance/documentos/` y metadatos en SQLite |
 | ORM | Flask-SQLAlchemy `>=3.1,<4` sobre SQLAlchemy `>=2.0,<3` |
+| Servidor WSGI | Gunicorn `>=22,<27` (producción); `python run.py` en desarrollo |
 | Arquitectura | Monolito modular: fábrica de aplicación, blueprints, servicios y modelos |
 | Frontend | Plantillas Jinja2, Bootstrap 5.3.3 local y CSS institucional (`app/static/estilos.css`) |
-| Pruebas | `unittest` (36 pruebas) |
+| Despliegue | Render Blueprint (`render.yaml`) con disco persistente |
+| Pruebas | `unittest` (37 pruebas) |
 
-Dependencias: `Flask`, `Flask-SQLAlchemy` y `SQLAlchemy` (ver [`requirements.txt`](requirements.txt)).
+Dependencias: `Flask`, `Flask-SQLAlchemy`, `SQLAlchemy` y `Gunicorn` (ver [`requirements.txt`](requirements.txt)).
 
 ### Interfaz y diseño
 
@@ -94,6 +96,7 @@ Toda la configuración sensible se lee de **variables de entorno** (ver [`.env.e
 | Variable | Por defecto | Uso |
 |---|---|---|
 | `SECRET_KEY` | generada en `instance/secret_key` | Clave de sesión. Definir una propia en producción. |
+| `APP_ENV` | `development` (`wsgi.py` usa `production`) | Entorno: `development`, `testing` o `production`. |
 | `BIBLIOTECA_DB` | `instance/biblioteca.sqlite3` | Ruta del archivo de base de datos. |
 | `FLASK_DEBUG` | `0` | Modo depuración (dejar apagado en producción). |
 | `COOKIE_SEGURA` | `0` | `1` cuando se publica con HTTPS (cookie `Secure`). |
@@ -107,6 +110,8 @@ Toda la configuración sensible se lee de **variables de entorno** (ver [`.env.e
 | `HOST` / `PORT` | `127.0.0.1` / `5000` | Solo para `python run.py`. |
 
 Constantes fijas en `app/config.py`: 5 intentos fallidos y 5 minutos de bloqueo, 15 filas por página.
+
+> **`DATABASE_URL`** tiene prioridad sobre `BIBLIOTECA_DB`. No definirla para SQLite: si se apunta a PostgreSQL sin migrar la aplicación, el sistema no funcionará. En Render usar solo `BIBLIOTECA_DB`.
 
 > Las reglas de préstamo (7 días, 2 externos, 1 renovación) son **supuestas** y deben confirmarse con la encargada de la biblioteca. Se cambian por entorno sin tocar el código.
 
@@ -235,6 +240,8 @@ Todos los reportes se sirven en `/reportes/<clave>`, permiten **imprimir / guard
 | **Privacidad** | El catálogo público no expone datos personales de solicitantes. |
 | **Archivos PDF** | Validación por extensión `.pdf`, firma `%PDF-` y tamaño máximo (25 MiB por defecto); nombre físico UUID; ruta confinada a `DOCUMENTOS_DIR`; servido en línea con `send_file`. |
 | **Configuración** | Variables de entorno; `SECRET_KEY` fuera del código. |
+| **Despliegue** | `render.yaml` para Render: Gunicorn, disco persistente en `/var/data` y variables de entorno. `wsgi.py` usa `production` por defecto. |
+| **Monitoreo** | Endpoint `/health` (sin login) que verifica la base de datos y responde `{"status":"ok"}`. |
 | **Respaldo** | Comando `backup` con la API de respaldo de SQLite (copia consistente en caliente) y copia de `DOCUMENTOS_DIR` cuando contiene archivos. |
 | **Usabilidad** | Interfaz en español, responsiva (móvil, tablet y escritorio), paginación de 15 filas y mensajes de error claros. |
 | **Errores** | Páginas 400, 404 y 500 controladas con plantilla propia. |
@@ -478,9 +485,10 @@ biblioteca_flask/
 │       └── institucion_logo-*.png
 ├── docs/                        # documentación del Capítulo III y diagramas
 ├── instance/                    # base de datos, PDFs, clave secreta y respaldos (no versionar)
-├── tests/test_app.py            # 36 pruebas automáticas
+├── tests/test_app.py            # 37 pruebas automáticas
 ├── run.py                       # servidor de desarrollo
-├── wsgi.py                      # punto de entrada para producción
+├── wsgi.py                      # punto de entrada para producción (usa APP_ENV=production)
+├── render.yaml                  # Blueprint: servicio web, disco persistente y variables
 ├── requirements.txt
 └── .env.example
 ```
@@ -506,7 +514,7 @@ python -m unittest discover -s tests -v
 
 Cubren, entre otros: login correcto/incorrecto, bloqueo por intentos, CSRF, hash de contraseñas, redirección abierta, permisos de consulta, alta/baja de usuarios, registro con ejemplares sin duplicados, búsqueda sin tildes, baja con préstamo vigente, flujo completo de préstamo y devolución, límite de externos, renovación única, préstamo vencido, doble préstamo vigente en base, carga y reemplazo de PDFs, validación de archivos inválidos, vista previa interna y pública, los diez reportes (incluido el inventario por modalidad), catálogo público sin datos personales y cabeceras de seguridad.
 
-Las 36 pruebas usan la fábrica con `create_app("testing", {...})`, crean el esquema con `db.create_all()` y preparan los datos con los modelos ORM. Incluyen carga, reemplazo, validación y control de acceso para PDFs, y verifican que el Inicio muestre la Misión y Visión institucionales.
+Las 37 pruebas usan la fábrica con `create_app("testing", {...})`, crean el esquema con `db.create_all()` y preparan los datos con los modelos ORM. Incluyen carga, reemplazo, validación y control de acceso para PDFs, verifican que el Inicio muestre la Misión y Visión institucionales, y comprueban el endpoint `/health`.
 
 ---
 
@@ -524,6 +532,79 @@ Genera `instance/respaldos/biblioteca_AAAAMMDD_HHMMSS.sqlite3` usando la API de 
 
 ## 14. Publicación en internet
 
+El repositorio incluye [`render.yaml`](render.yaml) para desplegar en **Render** con Blueprint. También puede publicarse en PythonAnywhere o en cualquier servidor WSGI usando `gunicorn wsgi:application`.
+
+### 14.1 Render (recomendado)
+
+**Requisitos:** cuenta en Render, repositorio en GitHub y un **plan pago**. Render no ofrece discos persistentes en el plan Free; sin disco, la base SQLite y los PDFs se pierden en cada despliegue o reinicio.
+
+1. Subir el proyecto a GitHub (rama `main`).
+2. En Render, elegir **New → Blueprint** y conectar el repositorio. Render detecta `render.yaml` y propone el servicio web, el disco y las variables de entorno.
+3. Revisar la configuración propuesta:
+   - Servicio Python con plan `0.5c-512mb` (pago).
+   - Disco `biblioteca-data` montado en `/var/data` (1 GB, ampliable después).
+   - Health check en `/health`.
+   - Variables `APP_ENV=production`, `COOKIE_SEGURA=1`, `CATALOGO_PUBLICO=1`, `BIBLIOTECA_DB`, `DOCUMENTOS_DIR` y `SECRET_KEY` generada por Render.
+4. Pulsar **Apply / Deploy**. El comando de inicio ejecuta `flask --app wsgi init-db` (idempotente) y luego Gunicorn.
+5. Esperar el estado **Live** y comprobar `https://<servicio>.onrender.com/health`. Debe responder:
+   ```json
+   {"status": "ok", "database": "ok"}
+   ```
+6. En la pestaña **Shell** del servicio, crear el primer administrador:
+   ```bash
+   flask --app wsgi crear-usuario bibliotecaria
+   ```
+   Opcionalmente, cargar los libros de referencia con `flask --app wsgi seed-libros`.
+   **No ejecutar `seed-demo` en producción.**
+7. Abrir `/login` e iniciar sesión con el usuario creado.
+
+**Datos persistentes en Render**
+
+| Dato | Ruta | Variable |
+|---|---|---|
+| Base SQLite | `/var/data/biblioteca.sqlite3` | `BIBLIOTECA_DB` |
+| PDFs | `/var/data/documentos/` | `DOCUMENTOS_DIR` |
+| Respaldos | `/var/data/respaldos/` | Destino por defecto de `backup` |
+
+Todo lo que quede fuera de `/var/data` es efímero. No se debe usar la base local `instance/biblioteca.sqlite3` como base de producción.
+
+**Actualizaciones y respaldos**
+
+- Cada push a la rama conectada genera un nuevo despliegue; el disco y sus datos se conservan.
+- `init-db` crea las tablas nuevas sin borrar información. Si la base ya existía, ejecutar una vez en **Shell**:
+  ```bash
+  flask --app wsgi migrar-db
+  ```
+- Crear un respaldo manual de base y PDFs:
+  ```bash
+  flask --app wsgi backup --destino /var/data/respaldos
+  ```
+- Render también crea **snapshots diarios del disco** (disponibles 7 días) como complemento. Para descargar un respaldo, usar SCP o la consola del servicio; conservar siempre la base y la carpeta de documentos juntas.
+
+**Limitaciones del disco**
+
+- Un disco solo puede conectarse a una instancia: no se puede escalar horizontalmente el servicio.
+- Con disco, Render detiene la instancia anterior antes de iniciar la nueva; hay unos segundos sin servicio en cada despliegue.
+- Para aumentar el tamaño del disco, hacerlo desde el panel de Render (no se puede reducir).
+
+### 14.2 Probar el despliegue en local con Gunicorn
+
+```bash
+pip install -r requirements.txt
+
+APP_ENV=production SECRET_KEY=prueba-local COOKIE_SEGURA=0 \
+BIBLIOTECA_DB=/tmp/biblioteca_prueba.sqlite3 DOCUMENTOS_DIR=/tmp/documentos_prueba \
+flask --app wsgi init-db
+
+APP_ENV=production SECRET_KEY=prueba-local COOKIE_SEGURA=0 \
+BIBLIOTECA_DB=/tmp/biblioteca_prueba.sqlite3 DOCUMENTOS_DIR=/tmp/documentos_prueba \
+gunicorn wsgi:application --bind 127.0.0.1:8000 --workers 1 --threads 4
+```
+
+Abrir <http://127.0.0.1:8000/health> y luego <http://127.0.0.1:8000/login>. En local se usa `COOKIE_SEGURA=0` porque no hay HTTPS.
+
+### 14.3 PythonAnywhere u otro servidor WSGI
+
 Ejemplo con **PythonAnywhere**:
 
 1. Subir la carpeta (o clonar el repositorio) y crear un entorno virtual con `pip install -r requirements.txt`.
@@ -533,7 +614,7 @@ Ejemplo con **PythonAnywhere**:
 5. En la consola: `flask --app wsgi init-db` y `flask --app wsgi crear-usuario ...`. **No ejecutar `seed-demo`.**
 6. Activar *Force HTTPS* y pulsar **Reload**.
 
-También funciona con cualquier servidor WSGI (gunicorn, waitress, etc.) apuntando a `wsgi:application`.
+Con Gunicorn en cualquier servidor: `gunicorn wsgi:application --bind 0.0.0.0:8000`. `wsgi.py` usa `production` por defecto; `python run.py` sigue usando `development`.
 
 ---
 
@@ -543,6 +624,7 @@ También funciona con cualquier servidor WSGI (gunicorn, waitress, etc.) apuntan
 - **`seed-demo`** crea usuarios con contraseñas conocidas. No usarlo en un servidor público; crear usuarios reales con `crear-usuario`. **`seed-libros`** solo agrega libros de referencia y no crea usuarios.
 - **Actualización**: si la base se creó antes de existir la modalidad «Libro» o el tutor metodológico, ejecutar `flask --app wsgi migrar-db` una vez. El comando también crea `documento` sin reconstruir `trabajo_grado`.
 - **En internet**: usar HTTPS, `COOKIE_SEGURA=1`, `SECRET_KEY` propia y `FLASK_DEBUG` apagado.
+- **Render**: el plan Free no incluye disco persistente. Sin disco, la base y los PDFs se pierden en cada redeploy o reinicio; usar un plan pago y el disco definido en `render.yaml`.
 - **SQLite** es suficiente para el volumen de una biblioteca de carrera; para varios cientos de usuarios simultáneos convendría PostgreSQL o MySQL.
 - **PDFs**: se guardan fuera de la base, en `DOCUMENTOS_DIR`. Si se mueve el proyecto o se cambia esa ruta, hay que migrar los archivos y conservar los nombres UUID; si falta un archivo, la vista previa responde 404, pero el registro del material se conserva.
 - **Respaldos**: programar copias periódicas de la base **y** de la carpeta de documentos. El comando `backup` copia ambos cuando los PDFs existen.
