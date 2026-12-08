@@ -5,8 +5,10 @@ modelos ORM. `create_app` selecciona la configuración y compone los módulos.
 """
 import os
 from datetime import date
+from pathlib import Path
 
 from flask import Flask, g, render_template, request
+from sqlalchemy.engine import make_url
 
 from . import models, seguridad  # noqa: F401  (registra los modelos en el metadata)
 from .blueprints import registrar_blueprints
@@ -30,6 +32,13 @@ def create_app(config_name=None, overrides=None):
     app.config.from_object(CONFIGS.get(nombre, CONFIGS["development"]))
     if overrides:
         app.config.update(overrides)
+
+    # En Render el repositorio se clona sin instance/; la carpeta debe existir
+    # antes de que SQLite cree el archivo (plan Free sin disco persistente).
+    INSTANCE.mkdir(parents=True, exist_ok=True)
+    url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
+    if url.get_backend_name() == "sqlite" and url.database and url.database != ":memory:":
+        Path(url.database).parent.mkdir(parents=True, exist_ok=True)
 
     db.init_app(app)
     registrar_blueprints(app)

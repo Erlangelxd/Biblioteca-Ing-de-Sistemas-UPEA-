@@ -39,7 +39,7 @@ Correspondencia entre los requisitos del Capítulo III, la ruta, el módulo y la
 | Sin duplicados | Índice único título+gestión y préstamo vigente único (test_no_dos_vigentes_mismo_ejemplar_en_bd) |
 | Cabeceras de seguridad | X-Frame-Options, X-Content-Type-Options, Referrer-Policy (test_cabeceras_de_seguridad) |
 | Acceso por internet | `wsgi.py` + variables de entorno; catálogo público sin datos personales (test_catalogo_publico_sin_datos_personales) |
-| Despliegue en Render | `render.yaml` con Gunicorn, disco persistente en `/var/data` y variables de entorno |
+| Despliegue en Render | `render.yaml` con Gunicorn; demo gratuita sin disco o producción con disco persistente en `/var/data` |
 | Monitoreo | `/health` sin login, verifica la base de datos (test_health_responde_sin_login) |
 | Respaldo (SQLite y PDFs) | `flask --app wsgi backup` |
 | Configuración | Variables de entorno (ver README) |

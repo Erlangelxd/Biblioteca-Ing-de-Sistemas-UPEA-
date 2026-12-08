@@ -56,7 +56,7 @@ Implementación en **Flask** del diseño del Capítulo III del proyecto. Arquite
 | Servidor WSGI | Gunicorn `>=22,<27` (producción); `python run.py` en desarrollo |
 | Arquitectura | Monolito modular: fábrica de aplicación, blueprints, servicios y modelos |
 | Frontend | Plantillas Jinja2, Bootstrap 5.3.3 local y CSS institucional (`app/static/estilos.css`) |
-| Despliegue | Render Blueprint (`render.yaml`) con disco persistente |
+| Despliegue | Render Blueprint (`render.yaml`): demo gratuita o disco persistente en producción |
 | Pruebas | `unittest` (37 pruebas) |
 
 Dependencias: `Flask`, `Flask-SQLAlchemy`, `SQLAlchemy` y `Gunicorn` (ver [`requirements.txt`](requirements.txt)).
@@ -532,31 +532,90 @@ Genera `instance/respaldos/biblioteca_AAAAMMDD_HHMMSS.sqlite3` usando la API de 
 
 ## 14. Publicación en internet
 
-El repositorio incluye [`render.yaml`](render.yaml) para desplegar en **Render** con Blueprint. También puede publicarse en PythonAnywhere o en cualquier servidor WSGI usando `gunicorn wsgi:application`.
+El repositorio incluye [`render.yaml`](render.yaml) con una configuración **gratuita de demostración** para Render. Más abajo se explica cómo pasar a un plan pago con disco persistente para producción.
 
-### 14.1 Render (recomendado)
+### 14.1 Render gratuito (demostración)
 
-**Requisitos:** cuenta en Render, repositorio en GitHub y un **plan pago**. Render no ofrece discos persistentes en el plan Free; sin disco, la base SQLite y los PDFs se pierden en cada despliegue o reinicio.
+Ideal para mostrar el sistema como **new web service** sin costo.
 
-1. Subir el proyecto a GitHub (rama `main`).
-2. En Render, elegir **New → Blueprint** y conectar el repositorio. Render detecta `render.yaml` y propone el servicio web, el disco y las variables de entorno.
-3. Revisar la configuración propuesta:
-   - Servicio Python con plan `0.5c-512mb` (pago).
-   - Disco `biblioteca-data` montado en `/var/data` (1 GB, ampliable después).
-   - Health check en `/health`.
-   - Variables `APP_ENV=production`, `COOKIE_SEGURA=1`, `CATALOGO_PUBLICO=1`, `BIBLIOTECA_DB`, `DOCUMENTOS_DIR` y `SECRET_KEY` generada por Render.
-4. Pulsar **Apply / Deploy**. El comando de inicio ejecuta `flask --app wsgi init-db` (idempotente) y luego Gunicorn.
-5. Esperar el estado **Live** y comprobar `https://<servicio>.onrender.com/health`. Debe responder:
-   ```json
-   {"status": "ok", "database": "ok"}
+**Qué hace `render.yaml`:**
+
+- Servicio web Python con plan **Free**.
+- Sin disco persistente: la base SQLite y los PDFs usan el sistema de archivos **efímero** del servicio.
+- Comando de inicio: `flask --app wsgi init-db` + `flask --app wsgi seed-demo` + Gunicorn.
+- Health check en `/health`.
+- `APP_ENV=production`, `COOKIE_SEGURA=1`, `SECRET_KEY` generada por Render y catálogo público habilitado.
+
+**Opción A — Blueprint (recomendado):**
+
+1. Subir el proyecto a GitHub.
+2. En Render, elegir **New → Blueprint** y conectar el repositorio.
+3. Confirmar el servicio y pulsar **Apply / Deploy**.
+4. Esperar el estado **Live** y abrir `https://<servicio>.onrender.com`.
+5. Iniciar sesión con los usuarios de demostración:
+
+   | Usuario | Contraseña | Rol |
+   |---|---|---|
+   | `bibliotecaria` | `biblioteca2026` | administrador |
+   | `consulta` | `consulta2026` | consulta |
+
+**Opción B — New Web Service manual:**
+
+Si prefieres crear el servicio a mano sin Blueprint, usar estos valores:
+
+| Campo | Valor |
+|---|---|
+| Runtime | Python 3 |
+| Plan | Free |
+| Build command | `pip install -r requirements.txt` |
+| Start command | `flask --app wsgi init-db && flask --app wsgi seed-demo && gunicorn wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile -` |
+| Health check path | `/health` |
+| `APP_ENV` | `production` |
+| `SECRET_KEY` | **Generate** |
+| `COOKIE_SEGURA` | `1` |
+| `CATALOGO_PUBLICO` | `1` |
+| `PYTHON_VERSION` | `3.13.5` |
+
+Después de crearlo, esperar el estado **Live** y usar las mismas credenciales de demostración.
+
+**Limitaciones del plan Free:**
+
+- La base y los PDFs **no son persistentes**: se pierden en cada redeploy o reinicio. Al volver a arrancar, `seed-demo` recrea los datos de ejemplo. Los registros creados durante la demo tampoco sobreviven a un reinicio.
+- El servicio se suspende tras unos 15 minutos sin visitas y puede tardar ~50 segundos en despertar.
+- Tiene 750 horas mensuales y recursos limitados. **No usar con datos reales.**
+- Las credenciales son conocidas y públicas: es solo una demostración.
+
+> `seed-demo` solo carga datos si la base está vacía; si ya existen, no borra ni duplica.
+
+### 14.2 Render con disco persistente (producción)
+
+Para conservar datos reales hay que usar un plan pago y añadir un disco. Modificar `render.yaml`:
+
+1. Cambiar `plan: free` por `plan: 0.5c-512mb`.
+2. Quitar `flask --app wsgi seed-demo` del `startCommand`.
+3. Definir las rutas persistentes:
+   ```yaml
+   - key: BIBLIOTECA_DB
+     value: /var/data/biblioteca.sqlite3
+   - key: DOCUMENTOS_DIR
+     value: /var/data/documentos
    ```
-6. En la pestaña **Shell** del servicio, crear el primer administrador:
+4. Añadir el disco al servicio:
+   ```yaml
+   disk:
+     name: biblioteca-data
+     mountPath: /var/data
+     sizeGB: 1
+   ```
+5. Desplegar. Cuando esté **Live**, crear el primer administrador desde **Shell**:
    ```bash
    flask --app wsgi crear-usuario bibliotecaria
    ```
-   Opcionalmente, cargar los libros de referencia con `flask --app wsgi seed-libros`.
-   **No ejecutar `seed-demo` en producción.**
-7. Abrir `/login` e iniciar sesión con el usuario creado.
+   Opcionalmente, cargar los libros de referencia con `flask --app wsgi seed-libros`. **No ejecutar `seed-demo` en producción.**
+6. Comprobar `https://<servicio>.onrender.com/health`; debe responder:
+   ```json
+   {"status": "ok", "database": "ok"}
+   ```
 
 **Datos persistentes en Render**
 
@@ -587,7 +646,7 @@ Todo lo que quede fuera de `/var/data` es efímero. No se debe usar la base loca
 - Con disco, Render detiene la instancia anterior antes de iniciar la nueva; hay unos segundos sin servicio en cada despliegue.
 - Para aumentar el tamaño del disco, hacerlo desde el panel de Render (no se puede reducir).
 
-### 14.2 Probar el despliegue en local con Gunicorn
+### 14.3 Probar el despliegue en local con Gunicorn
 
 ```bash
 pip install -r requirements.txt
@@ -603,7 +662,7 @@ gunicorn wsgi:application --bind 127.0.0.1:8000 --workers 1 --threads 4
 
 Abrir <http://127.0.0.1:8000/health> y luego <http://127.0.0.1:8000/login>. En local se usa `COOKIE_SEGURA=0` porque no hay HTTPS.
 
-### 14.3 PythonAnywhere u otro servidor WSGI
+### 14.4 PythonAnywhere u otro servidor WSGI
 
 Ejemplo con **PythonAnywhere**:
 
@@ -624,7 +683,7 @@ Con Gunicorn en cualquier servidor: `gunicorn wsgi:application --bind 0.0.0.0:80
 - **`seed-demo`** crea usuarios con contraseñas conocidas. No usarlo en un servidor público; crear usuarios reales con `crear-usuario`. **`seed-libros`** solo agrega libros de referencia y no crea usuarios.
 - **Actualización**: si la base se creó antes de existir la modalidad «Libro» o el tutor metodológico, ejecutar `flask --app wsgi migrar-db` una vez. El comando también crea `documento` sin reconstruir `trabajo_grado`.
 - **En internet**: usar HTTPS, `COOKIE_SEGURA=1`, `SECRET_KEY` propia y `FLASK_DEBUG` apagado.
-- **Render**: el plan Free no incluye disco persistente. Sin disco, la base y los PDFs se pierden en cada redeploy o reinicio; usar un plan pago y el disco definido en `render.yaml`.
+- **Render**: `render.yaml` está configurado como **demo gratuita** (sin disco). La base y los PDFs se pierden al reiniciar y `seed-demo` vuelve a cargar los datos de ejemplo. Para conservar datos reales, usar el plan pago con disco persistente descrito en §14.2.
 - **SQLite** es suficiente para el volumen de una biblioteca de carrera; para varios cientos de usuarios simultáneos convendría PostgreSQL o MySQL.
 - **PDFs**: se guardan fuera de la base, en `DOCUMENTOS_DIR`. Si se mueve el proyecto o se cambia esa ruta, hay que migrar los archivos y conservar los nombres UUID; si falta un archivo, la vista previa responde 404, pero el registro del material se conserva.
 - **Respaldos**: programar copias periódicas de la base **y** de la carpeta de documentos. El comando `backup` copia ambos cuando los PDFs existen.
